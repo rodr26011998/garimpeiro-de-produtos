@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garimpeiro de Produtos</title>
+  <link rel="icon" type="image/svg+xml" href="icone.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body class="bg-light">
+  <div class="container py-4" style="max-width: 920px">
+
+    <header class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+      <div>
+        <h1 class="h4 mb-1 d-flex align-items-center gap-2">
+          <img src="icone.svg" alt="" width="28" height="28"> Garimpeiro de Produtos
+        </h1>
+        <p class="text-secondary mb-0">Encontra produtos para imprimir em 3D e vender, e gera a ficha de impressão de cada um.</p>
+      </div>
+      <div id="usuario" class="text-end small" hidden>
+        <div class="fw-semibold" id="nome"></div>
+        <div class="text-secondary">gasto hoje: <span id="gasto"></span></div>
+        <button id="sair" class="btn btn-link btn-sm p-0">sair</button>
+      </div>
+    </header>
+
+    <div id="mensagem" class="alert py-2" role="status" hidden></div>
+
+    <!-- Entrar -->
+    <section id="tela-login" class="card mx-auto" style="max-width: 420px">
+      <div class="card-body">
+        <div class="text-center mb-3">
+          <img src="icone.svg" alt="" width="64" height="64">
+          <div class="h5 mt-2 mb-0">Garimpeiro de Produtos</div>
+        </div>
+        <h2 class="h6 card-title text-secondary">Entrar</h2>
+        <form id="form-login">
+          <div class="mb-2"><label class="form-label">Servidor</label>
+            <input id="api" class="form-control" type="url" placeholder="https://....trycloudflare.com" required></div>
+          <div class="mb-2"><label class="form-label">Usuário</label>
+            <input id="login" class="form-control" autocomplete="username" required></div>
+          <div class="mb-3"><label class="form-label">Senha</label>
+            <input id="senha" class="form-control" type="password" autocomplete="current-password" required></div>
+          <button class="btn btn-primary w-100">Entrar</button>
+        </form>
+      </div>
+    </section>
+
+    <div id="tela-app" hidden>
+
+      <!-- 1. Produtos -->
+      <section class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">1. Seus produtos</h2>
+          <p class="text-secondary small">Tudo o que já está no banco. Clique num produto para ver os detalhes, baixar ou gerar a ficha de impressão.</p>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead><tr><th style="width: 64px"></th><th>Produto</th><th>Ficha de impressão</th><th>Preço sugerido</th></tr></thead>
+              <tbody id="produtos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Produto selecionado -->
+      <section id="painel" class="card mb-3 border-primary" hidden>
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <h2 id="pn-titulo" class="h5"></h2>
+            <button id="pn-fechar" class="btn-close" aria-label="Fechar"></button>
+          </div>
+          <div class="d-flex gap-3 align-items-start flex-wrap mb-2">
+            <div class="text-center">
+              <img id="pn-foto" class="foto-grande rounded border bg-white" alt="Foto do produto">
+              <label class="btn btn-outline-secondary btn-sm mt-2 d-block">Enviar foto
+                <input id="pn-arquivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+              </label>
+              <div class="form-text" style="max-width: 160px">Foto da impressão de teste ou print da página do modelo. JPG, PNG ou WebP, até 5 MB. Sem custo.</div>
+            </div>
+            <dl id="pn-dados" class="row small mb-0 flex-grow-1"></dl>
+          </div>
+
+          <div id="pn-baixar" class="border rounded p-3 mb-2" hidden>
+            <h3 class="h6">Baixar a ficha de impressão</h3>
+            <p class="small text-secondary mb-2"><b>Você recebe:</b> o PDF com modelo 3D, licença, custo, preço e texto do anúncio.</p>
+            <button id="bt-baixar" class="btn btn-primary btn-sm">Baixar ficha</button>
+            <div class="form-text">sem custo</div>
+          </div>
+
+          <div id="pn-gerar" class="border rounded p-3 mb-2" hidden>
+            <h3 class="h6">Gerar a ficha de impressão</h3>
+            <p class="small text-secondary mb-1"><b>O agente faz:</b> mede a procura no Brasil, procura o modelo 3D e a licença, calcula o preço e escreve o anúncio.</p>
+            <p class="small text-secondary mb-2"><b>Você recebe:</b> a ficha em PDF em 5 a 15 minutos (acompanhe em "Andamento").</p>
+            <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha de impressão</button>
+            <div class="form-text text-warning-emphasis">gasta crédito: ~US$ 2 a 3</div>
+          </div>
+
+          <form id="form-medir" class="border rounded p-3" hidden>
+            <h3 class="h6">Informar peso e tempo reais</h3>
+            <p class="small text-secondary mb-1"><b>Quando usar:</b> depois de fatiar no Creality Print ou imprimir uma unidade.</p>
+            <p class="small text-secondary mb-2"><b>Você informa:</b> peso e tempo de <u>uma</u> unidade. <b>Você recebe:</b> preço sugerido e ficha atualizados, em segundos.</p>
+            <div class="row g-2 align-items-end">
+              <div class="col-6 col-sm-3"><label class="form-label small">Peso (gramas)</label>
+                <input id="m-gramas" class="form-control form-control-sm" type="number" step="0.1" min="0.1" placeholder="18" required></div>
+              <div class="col-6 col-sm-3"><label class="form-label small">Tempo (horas)</label>
+                <input id="m-horas" class="form-control form-control-sm" type="number" step="0.05" min="0.05" placeholder="1.2" required></div>
+              <div class="col-12 col-sm-auto"><button class="btn btn-outline-primary btn-sm">Recalcular preço</button></div>
+            </div>
+            <div class="form-text">sem custo · 1h12 = 1.2 · 45 min = 0.75</div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 2. Cadastrar -->
+      <section class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">2. Cadastrar um produto</h2>
+          <p class="text-secondary small mb-1">Para quando você já tem uma ideia de produto, como o gancho de fone.</p>
+          <p class="small mb-3"><b>Você informa:</b> nome, descrição e palavras de busca. <b>Você recebe:</b> o produto na lista, pronto para gerar a ficha.</p>
+          <form id="form-produto" style="max-width: 560px">
+            <div class="mb-2"><label class="form-label">Nome</label>
+              <input id="p-nome" class="form-control" placeholder="Gancho de fone para baixo da mesa" required minlength="3"></div>
+            <div class="mb-2"><label class="form-label">Descrição</label>
+              <textarea id="p-descricao" class="form-control" rows="2" placeholder="O que é, para que serve, como prende" required minlength="10"></textarea></div>
+            <div class="mb-3"><label class="form-label">Palavras de busca</label>
+              <input id="p-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" required>
+              <div class="form-text">Separadas por vírgula. A primeira em português, como o comprador digita.</div></div>
+            <button class="btn btn-outline-primary">Cadastrar</button>
+            <div class="form-text">sem custo</div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 3. Garimpar -->
+      <section class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">3. Garimpar produtos novos</h2>
+          <p class="text-secondary small mb-1">Para quando você quer que o agente descubra o que está em alta.</p>
+          <p class="small mb-3"><b>Você informa:</b> quantos produtos quer. <b>Você recebe:</b> os melhores na lista, já com ficha, em 10 a 30 minutos.</p>
+          <details class="mb-3" open>
+            <summary class="small fw-semibold">De onde vem o garimpo</summary>
+            <p class="small text-secondary mb-1 mt-1">O agente cruza estas fontes. Um produto que aparece em mais de uma é sinal forte.</p>
+            <ul id="fontes" class="list-unstyled small mb-0"></ul>
+          </details>
+          <form id="form-garimpo" class="row g-2 align-items-end">
+            <div class="col-auto"><label class="form-label">Quantidade</label>
+              <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="width: 7rem"></div>
+            <div class="col-auto"><button class="btn btn-primary">Garimpar</button></div>
+            <div class="col-12 form-text text-warning-emphasis mt-1">gasta crédito: ~US$ 3 a 10</div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Confirmação de gasto (aparece só quando necessário) -->
+      <div id="confirmar" class="alert alert-warning shadow confirmar" hidden>
+        <p id="cf-texto" class="mb-2"></p>
+        <button id="cf-sim" class="btn btn-warning btn-sm">Sim, pode gastar</button>
+        <button id="cf-nao" class="btn btn-outline-secondary btn-sm">Cancelar</button>
+      </div>
+
+      <!-- 4. Andamento -->
+      <section class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">4. Andamento</h2>
+          <p class="text-secondary small mb-1">Os pedidos rodam um por vez e a lista atualiza sozinha. Passe o mouse numa etapa para ver o que ela faz.</p>
+          <p class="small text-secondary">
+            <span class="text-success">✓ feito</span> · <span class="text-primary">● em andamento</span> ·
+            <span>○ aguardando</span> · <span class="text-danger">✕ descartado ou erro</span> · – não chegou lá
+          </p>
+          <ul id="pedidos" class="list-group list-group-flush"></ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
