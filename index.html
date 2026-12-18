@@ -50,6 +50,12 @@
 
     <div id="tela-app" hidden>
 
+      <!-- Limite grátis da IA (texto em desenharLimite) -->
+      <div id="limite" class="alert" role="status" hidden>
+        <div id="limite-titulo" class="fw-semibold"></div>
+        <div id="limite-texto" class="small"></div>
+      </div>
+
       <!-- 1. Produtos -->
       <section class="card mb-3">
         <div class="card-body">
@@ -137,6 +143,7 @@
           <h2 class="h5">3. Garimpar produtos novos</h2>
           <p class="text-secondary small mb-1">Para quando você quer que o agente descubra o que está em alta.</p>
           <p class="small mb-3"><b>Você informa:</b> quantos produtos quer. <b>Você recebe:</b> os melhores na lista, já com ficha, em 10 a 30 minutos.</p>
+          <p id="foco" class="small mb-3" hidden></p>
           <details class="mb-3" open>
             <summary class="small fw-semibold">De onde vem o garimpo</summary>
             <p class="small text-secondary mb-1 mt-1">O agente cruza estas fontes. Um produto que aparece em mais de uma é sinal forte.</p>

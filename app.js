@@ -117,6 +117,9 @@ async function atualizar() {
     produtos = lista;
     $("nome").textContent = e.nome;
     $("g-qtd").max = e.max_produtos_garimpo;
+    $("foco").hidden = !e.foco;
+    $("foco").replaceChildren(el("b", "Foco: "), e.foco || "");
+    desenharLimite();
     desenharBloqueio();
     desenharFontes(e.fontes || []);
     desenharProdutos();
@@ -126,9 +129,34 @@ async function atualizar() {
   } catch (err) { avisar(err.message); }
 }
 
+const dataHora = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+// Faixa no topo: quanto da cota grátis foi usado, ou que a geração parou e quando volta.
+function desenharLimite() {
+  const ia = estado.ia || {};
+  const modelos = ia.modelos || [];
+  $("limite").hidden = !modelos.length || Boolean(estado.bloqueio_geracao);
+  if (ia.limite_atingido) {
+    $("limite").className = "alert alert-warning";
+    $("limite-titulo").textContent = `Limite ${ia.limite_atingido} atingido: gerar ficha e garimpar estão parados`;
+    $("limite-texto").textContent = `Voltam sozinhos em ${dataHora(ia.parado_ate)}. Nada é cobrado. `
+      + "Baixar fichas prontas, informar peso e tempo e cadastrar produtos continuam funcionando.";
+    return;
+  }
+  const fim = modelos.filter((m) => m.esgotado_ate).length;
+  const pedidos = modelos.reduce((soma, m) => soma + m.pedidos_hoje, 0);
+  $("limite").className = "alert alert-secondary py-2";
+  $("limite-titulo").textContent = "Gerar ficha e garimpar: disponíveis";
+  $("limite-texto").textContent = `IA grátis: ${pedidos} consulta${pedidos === 1 ? "" : "s"} hoje`
+    + (fim ? ` · ${fim} de ${modelos.length} modelos já no limite do dia` : "")
+    + ". Quando o limite do dia acabar, a geração para e este aviso muda.";
+}
+
 // Sem a IA grátis no servidor, gerar ficha e garimpar ficam desligados (a API também recusa).
 function desenharBloqueio() {
-  const motivo = estado.bloqueio_geracao || "";
+  const ia = estado.ia || {};
+  const motivo = estado.bloqueio_geracao
+    || (ia.limite_atingido ? `parado: limite ${ia.limite_atingido} atingido. Volta em ${dataHora(ia.parado_ate)}` : "");
   for (const id of ["aviso-gerar", "aviso-garimpo"]) {
     $(id).textContent = motivo;
     $(id).hidden = !motivo;
@@ -322,7 +350,7 @@ function fecharComFalha(etapas, pedido, ativo) {
 }
 function motivoCurto(pedido) {
   const log = pedido.log || "";
-  if (/limite grátis|créditos grátis/i.test(log)) return "limite grátis da IA atingido: tente de novo mais tarde";
+  if (/limite grátis de hoje acabou em todos|limite grátis do mês/i.test(log)) return "limite grátis da IA atingido: tente de novo mais tarde";
   const m = log.match(/execução interrompida: ([^\n]{0,120})/i);
   if (m) return m[1];
   if (pedido.status === "interrompido") return pedido.motivo || "pedido interrompido";
