@@ -46,8 +46,8 @@ header { border-color: var(--borda) !important; }
 .form-control:focus { border-color: var(--ciano); box-shadow: 0 0 0 0.2rem rgba(var(--ciano-rgb), 0.25); }
 .border-primary { border-color: rgba(var(--ciano-rgb), 0.6) !important; }
 
-/* Custo em cobre: chama atenção sem parecer erro */
-.text-warning-emphasis, .custo { color: var(--cobre) !important; }
+/* Destaque em cobre: chama atenção sem parecer erro */
+.text-warning-emphasis { color: var(--cobre) !important; }
 
 /* Logo da tela de login: anel metade madeira, metade ciano */
 .logo-anel {
@@ -71,7 +71,6 @@ header { border-color: var(--borda) !important; }
 .etapas li { padding: 1px 0; }
 .etapas .icone { display: inline-block; width: 1.3em; text-align: center; font-weight: 700; }
 .list-group { --bs-list-group-bg: transparent; }
-.confirmar { position: sticky; bottom: 1rem; z-index: 10; background: #3a2d22; border-color: var(--madeira-clara); color: #f1e4d8; }
 pre { background: #141618; color: #c9d1d9; padding: 0.5rem; max-height: 300px; font-size: 0.8rem; border-radius: 4px; }
 
 /* Celular: menos margem, botões de ação na largura toda, campos sem zoom automático
@@ -85,7 +84,5 @@ pre { white-space: pre-wrap; word-break: break-word; }
   #painel .d-flex.flex-wrap > .text-center { width: 100%; }
   .foto-grande { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; }
   #painel .text-center .form-text { max-width: none !important; }
-  .confirmar { bottom: 0.5rem; }
-  .confirmar .btn { flex: 1; }
   #produtos td { padding-left: 0.35rem; padding-right: 0.35rem; }
 }

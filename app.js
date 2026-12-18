@@ -13,7 +13,6 @@ let timer = null;
 let produtos = [];
 let selecionado = null; // id do produto aberto no painel
 let estado = null;
-let pendente = null; // ação que espera a confirmação de gasto
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
 
 const STATUS_PEDIDO = {
@@ -82,14 +81,6 @@ function situacaoFicha(p) {
   if (p.status === "descartada") return ["descartado", "secondary"];
   return ["não gerada", "secondary"];
 }
-// centavos -> "R$ 20,00"
-const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const cobra = () => Boolean(estado && estado.cobranca && estado.cobranca.ligada);
-function precoAcao(tipo, n = 1) {
-  const c = estado.cobranca;
-  return tipo === "garimpo" ? c.produto_garimpo_centavos * n : c.ficha_centavos;
-}
-
 function precoTexto(p) {
   if (p.precos.length) return p.precos.map((x) => `${MARKET[x.marketplace] || x.marketplace} ${reais(x.preco)}`).join(" · ");
   return p.tem_pdf ? "falta peso e tempo" : "–";
@@ -126,7 +117,6 @@ async function atualizar() {
     produtos = lista;
     $("nome").textContent = e.nome;
     $("g-qtd").max = e.max_produtos_garimpo;
-    desenharSaldo();
     desenharBloqueio();
     desenharFontes(e.fontes || []);
     desenharProdutos();
@@ -136,83 +126,17 @@ async function atualizar() {
   } catch (err) { avisar(err.message); }
 }
 
-// [web] liberar_gasto = false: o que gasta crédito fica desligado (a API também recusa)
-// "usa em média US$ 1,12 de crédito (estimativa)" ou "(média de 3 fichas)"
-function mediaFicha() {
-  const m = estado.media_ficha;
-  if (!m || m.usd == null) return "";
-  const usd = m.usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fonte = m.estimada ? "estimativa" : `média de ${m.fichas} ficha${m.fichas === 1 ? "" : "s"}`;
-  return `usa em média US$ ${usd} de crédito (${fonte})`;
-}
-
+// Sem a IA grátis no servidor, gerar ficha e garimpar ficam desligados (a API também recusa).
 function desenharBloqueio() {
-  const livre = estado.liberar_gasto !== false;
-  const media = mediaFicha();
-  const aviso = "desligado por enquanto: gasta crédito";
-  $("custo-gerar").textContent = media ? `gasta ${media.replace("usa ", "")}` : "gasta crédito: ~US$ 2 a 3";
-  $("bt-gerar").disabled = !livre;
-  $("form-garimpo").querySelector("button").disabled = !livre;
-  $("g-qtd").disabled = !livre;
-  if (cobra()) {
-    $("custo-gerar").textContent = `custa ${brl(precoAcao("produto"))} do seu saldo` + (media ? ` · ${media}` : "");
+  const motivo = estado.bloqueio_geracao || "";
+  for (const id of ["aviso-gerar", "aviso-garimpo"]) {
+    $(id).textContent = motivo;
+    $(id).hidden = !motivo;
   }
-  if (!livre) {
-    $("custo-gerar").textContent = aviso + (media ? ` · cada ficha ${media}` : "");
-    $("custo-garimpo").textContent = aviso;
-  }
-  return livre;
+  $("bt-gerar").disabled = Boolean(motivo);
+  $("form-garimpo").querySelector("button").disabled = Boolean(motivo);
+  $("g-qtd").disabled = Boolean(motivo);
 }
-
-function desenharSaldo() {
-  const ligada = cobra();
-  $("saldo").hidden = !ligada;
-  if (!ligada) {
-    $("topo-saldo").textContent = `gasto hoje US$ ${estado.gasto_hoje_usd.toFixed(2)}`;
-    return;
-  }
-  const c = estado.cobranca;
-  $("topo-saldo").textContent = `saldo ${brl(c.saldo_centavos)}`;
-  $("saldo-valor").textContent = brl(c.saldo_centavos);
-  $("saldo-precos").replaceChildren(
-    el("div", `Ficha de impressão: ${brl(c.ficha_centavos)}`),
-    el("div", `Garimpo: ${brl(c.produto_garimpo_centavos)} por produto`),
-    el("div", "Peso e tempo, cadastro e foto: grátis"),
-  );
-  $("saldo-recarga").textContent = c.como_recarregar || "fale com o Rodrigo.";
-  // quantas fichas o saldo paga: é o que diz quando recarregar
-  const rende = c.ficha_centavos > 0 ? Math.floor(c.saldo_centavos / c.ficha_centavos) : 0;
-  const media = mediaFicha();
-  $("saldo-rende").textContent = (rende === 0
-    ? `Seu saldo não paga uma ficha (${brl(c.ficha_centavos)}). Recarregue antes de gerar a próxima.`
-    : `Seu saldo paga ${rende} ficha${rende === 1 ? "" : "s"} de ${brl(c.ficha_centavos)}.`)
-    + (media ? ` Cada ficha ${media}.` : "");
-  $("saldo-rende").className = `small mb-1 mt-2 ${rende === 0 ? "text-warning" : ""}`;
-  const ul = $("extrato");
-  ul.replaceChildren();
-  if (!c.movimentos.length) ul.append(el("li", "Nenhuma movimentação ainda.", "text-secondary"));
-  for (const m of c.movimentos) {
-    const li = el("li", null, "d-flex justify-content-between gap-2 border-bottom py-1");
-    const quando = new Date(m.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-    const esq = el("span");
-    esq.append(el("span", quando + " ", "text-secondary"), el("span", m.motivo));
-    const valor = el("span", (m.valor_centavos > 0 ? "+" : "") + brl(m.valor_centavos),
-      `text-nowrap ${m.valor_centavos > 0 ? "text-success" : ""}`);
-    li.append(esq, valor);
-    ul.append(li);
-  }
-  atualizarCustoGarimpo();
-}
-
-function atualizarCustoGarimpo() {
-  if (!cobra()) return;
-  const n = Math.max(1, Number($("g-qtd").value) || 1);
-  const total = precoAcao("garimpo", n);
-  $("custo-garimpo").textContent = n > 1
-    ? `custa ${brl(total)} do seu saldo (${brl(precoAcao("garimpo"))} por produto)`
-    : `custa ${brl(total)} do seu saldo`;
-}
-$("g-qtd").oninput = atualizarCustoGarimpo;
 
 function desenharFontes(fontes) {
   const ul = $("fontes");
@@ -398,7 +322,7 @@ function fecharComFalha(etapas, pedido, ativo) {
 }
 function motivoCurto(pedido) {
   const log = pedido.log || "";
-  if (/credit balance is too low/i.test(log)) return "sem crédito na Anthropic";
+  if (/limite grátis|créditos grátis/i.test(log)) return "limite grátis da IA atingido: tente de novo mais tarde";
   const m = log.match(/execução interrompida: ([^\n]{0,120})/i);
   if (m) return m[1];
   if (pedido.status === "interrompido") return pedido.motivo || "pedido interrompido";
@@ -428,9 +352,7 @@ function desenharPedidos(lista) {
     const topo = el("div", null, "d-flex justify-content-between align-items-start gap-2 text-break");
     topo.append(el("span", p.descricao, "fw-semibold"), badge(rotulo, cor));
     const quando = new Date(p.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-    let custo = p.custo_usd != null ? ` · crédito usado US$ ${p.custo_usd.toFixed(2)}` : "";
-    if (p.cobrado_centavos) custo += ` · ${brl(p.cobrado_centavos)} do saldo${p.estornado ? " (devolvido)" : ""}`;
-    li.append(topo, el("div", `${p.usuario} · ${quando}${custo}`, "small text-secondary mb-2"));
+    li.append(topo, el("div", `${p.usuario} · ${quando}`, "small text-secondary mb-2"));
     if (p.status === "recusado" && p.motivo) li.append(el("div", p.motivo, "small text-danger"));
 
     if (p.status !== "recusado") {
@@ -453,32 +375,6 @@ function desenharPedidos(lista) {
   }
 }
 
-// --- confirmação de gasto (na própria página) -------------------------------
-// Com cobrança: mostra preço e saldo; sem saldo, nem oferece confirmar.
-function confirmarGasto(texto, acao, preco) {
-  let extra = estado ? ` Gasto de hoje: US$ ${estado.gasto_hoje_usd.toFixed(2)} de ${estado.teto_diario_usd.toFixed(2)}.` : "";
-  if (cobra()) {
-    const saldo = estado.cobranca.saldo_centavos;
-    if (saldo < preco) {
-      avisar(`Saldo insuficiente: você tem ${brl(saldo)} e isso custa ${brl(preco)}. ${estado.cobranca.como_recarregar}`, "warning");
-      $("saldo").scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-    extra = ` Custa ${brl(preco)}: seu saldo vai de ${brl(saldo)} para ${brl(saldo - preco)}.`;
-  }
-  $("cf-texto").textContent = texto + extra;
-  pendente = acao;
-  $("confirmar").hidden = false;
-  $("cf-sim").focus();
-}
-$("cf-nao").onclick = () => { pendente = null; $("confirmar").hidden = true; };
-$("cf-sim").onclick = comErro(async () => {
-  const acao = pendente;
-  pendente = null;
-  $("confirmar").hidden = true;
-  if (acao) await acao();
-});
-
 async function pedir(corpo, sucesso) {
   await postar("/api/pedidos", corpo);
   avisar(sucesso, "success");
@@ -486,16 +382,14 @@ async function pedir(corpo, sucesso) {
 }
 
 // --- ações ------------------------------------------------------------------
-$("bt-gerar").onclick = () => {
+$("bt-gerar").onclick = comErro(async () => {
   const p = produtos.find((x) => x.id === selecionado);
   if (!p) return;
-  const texto = cobra()
-    ? `Gerar a ficha de impressão de "${p.produto}" (5 a 15 minutos).`
-    : `Gerar a ficha de impressão de "${p.produto}" gasta cerca de US$ 2 a 3 de crédito.`;
-  confirmarGasto(texto,
-    () => pedir({ tipo: "produto", produto_id: p.id }, "Pedido na fila. Acompanhe em \"4. Andamento\"."),
-    cobra() ? precoAcao("produto") : 0);
-};
+  $("bt-gerar").disabled = true; // evita pedir duas vezes; atualizar() religa
+  try {
+    await pedir({ tipo: "produto", produto_id: p.id }, "Pedido na fila. Acompanhe em \"4. Andamento\".");
+  } finally { desenharBloqueio(); }
+});
 
 $("bt-baixar").onclick = comErro(async () => {
   const p = produtos.find((x) => x.id === selecionado);
@@ -557,13 +451,11 @@ $("form-produto").onsubmit = comErro(async (ev) => {
 });
 
 $("form-garimpo").onsubmit = comErro(async () => {
-  const n = Number($("g-qtd").value);
-  const texto = cobra()
-    ? `Garimpar ${n} produto(s) (10 a 30 minutos).`
-    : `Garimpar ${n} produto(s) gasta cerca de US$ 3 a 10 de crédito e leva de 10 a 30 minutos.`;
-  confirmarGasto(texto,
-    () => pedir({ tipo: "garimpo", produtos: n }, "Garimpo na fila. Acompanhe em \"4. Andamento\"."),
-    cobra() ? precoAcao("garimpo", n) : 0);
+  const botao = $("form-garimpo").querySelector("button");
+  botao.disabled = true; // evita pedir duas vezes
+  try {
+    await pedir({ tipo: "garimpo", produtos: Number($("g-qtd").value) }, "Garimpo na fila. Acompanhe em \"4. Andamento\".");
+  } finally { desenharBloqueio(); }
 });
 
 $("sair").onclick = sair;
