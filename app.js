@@ -351,6 +351,7 @@ function fecharComFalha(etapas, pedido, ativo) {
 function motivoCurto(pedido) {
   const log = pedido.log || "";
   if (/limite grátis de hoje acabou em todos|limite grátis do mês/i.test(log)) return "limite grátis da IA atingido: tente de novo mais tarde";
+  if (/(\[erro\]|execução interrompida)[^\n]*(serviço sobrecarregado|limite grátis por minuto)/i.test(log)) return "a IA grátis está sobrecarregada agora: tente de novo mais tarde";
   const m = log.match(/execução interrompida: ([^\n]{0,120})/i);
   if (m) return m[1];
   if (pedido.status === "interrompido") return pedido.motivo || "pedido interrompido";
