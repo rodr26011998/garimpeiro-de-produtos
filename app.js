@@ -137,13 +137,29 @@ async function atualizar() {
 }
 
 // [web] liberar_gasto = false: o que gasta crédito fica desligado (a API também recusa)
+// "usa em média US$ 2,13 de crédito (média de 5 fichas)"
+function mediaFicha() {
+  const m = estado.media_ficha;
+  if (!m || m.usd == null) return "";
+  const usd = m.usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `usa em média US$ ${usd} de crédito (média de ${m.fichas} ficha${m.fichas === 1 ? "" : "s"})`;
+}
+
 function desenharBloqueio() {
   const livre = estado.liberar_gasto !== false;
+  const media = mediaFicha();
   const aviso = "desligado por enquanto: gasta crédito";
+  $("custo-gerar").textContent = media ? `gasta ${media.replace("usa ", "")}` : "gasta crédito: ~US$ 2 a 3";
   $("bt-gerar").disabled = !livre;
   $("form-garimpo").querySelector("button").disabled = !livre;
   $("g-qtd").disabled = !livre;
-  if (!livre) { $("custo-gerar").textContent = aviso; $("custo-garimpo").textContent = aviso; }
+  if (cobra()) {
+    $("custo-gerar").textContent = `custa ${brl(precoAcao("produto"))} do seu saldo` + (media ? ` · ${media}` : "");
+  }
+  if (!livre) {
+    $("custo-gerar").textContent = aviso + (media ? ` · cada ficha ${media}` : "");
+    $("custo-garimpo").textContent = aviso;
+  }
   return livre;
 }
 
@@ -163,6 +179,14 @@ function desenharSaldo() {
     el("div", "Peso e tempo, cadastro e foto: grátis"),
   );
   $("saldo-recarga").textContent = c.como_recarregar || "fale com o Rodrigo.";
+  // quantas fichas o saldo paga: é o que diz quando recarregar
+  const rende = c.ficha_centavos > 0 ? Math.floor(c.saldo_centavos / c.ficha_centavos) : 0;
+  const media = mediaFicha();
+  $("saldo-rende").textContent = (rende === 0
+    ? `Seu saldo não paga uma ficha (${brl(c.ficha_centavos)}). Recarregue antes de gerar a próxima.`
+    : `Seu saldo paga ${rende} ficha${rende === 1 ? "" : "s"} de ${brl(c.ficha_centavos)}.`)
+    + (media ? ` Cada ficha ${media}.` : "");
+  $("saldo-rende").className = `small mb-1 mt-2 ${rende === 0 ? "text-warning" : ""}`;
   const ul = $("extrato");
   ul.replaceChildren();
   if (!c.movimentos.length) ul.append(el("li", "Nenhuma movimentação ainda.", "text-secondary"));
@@ -176,7 +200,6 @@ function desenharSaldo() {
     li.append(esq, valor);
     ul.append(li);
   }
-  $("custo-gerar").textContent = `custa ${brl(precoAcao("produto"))} do seu saldo`;
   atualizarCustoGarimpo();
 }
 
