@@ -80,7 +80,7 @@ function situacaoFicha(p) {
   if (p.pedido_ativo) return ["gerando…", "primary"];
   if (p.tem_pdf) return ["pronta", "success"];
   if (p.status === "descartada") return ["descartado", "secondary"];
-  return ["não gerada", "light"];
+  return ["não gerada", "secondary"];
 }
 function precoTexto(p) {
   if (p.precos.length) return p.precos.map((x) => `${MARKET[x.marketplace] || x.marketplace} ${reais(x.preco)}`).join(" · ");
@@ -152,7 +152,7 @@ function desenharProdutos() {
   for (const p of produtos) {
     const tr = el("tr", null, p.id === selecionado ? "table-active" : "");
     const tdFoto = el("td");
-    const mini = el("img", null, "foto-mini rounded border bg-white");
+    const mini = el("img", null, "foto-mini rounded border");
     mini.alt = "";
     mini.dataset.foto = p.id;
     mostrarFoto(mini, p);

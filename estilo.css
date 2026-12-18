@@ -1,10 +1,75 @@
-/* Só o que o Bootstrap não cobre. */
+/* Identidade visual: grafite, madeira, cobre e circuito ciano (ícone CAOS).
+   O resto é o tema escuro do Bootstrap. */
+:root, [data-bs-theme="dark"] {
+  --grafite: #1c1e21;
+  --grafite-2: #26282c;
+  --borda: #3a3d42;
+  --madeira: #5c3b27;
+  --madeira-clara: #8a5c3f;
+  --cobre: #d0a17f;
+  --ciano: #3fd0e0;
+  --ciano-rgb: 63, 208, 224;
+
+  --bs-body-bg: var(--grafite);
+  --bs-body-color: #e6e1dc;
+  --bs-secondary-color: #a7a19b;
+  --bs-border-color: var(--borda);
+  --bs-primary: var(--ciano);
+  --bs-primary-rgb: var(--ciano-rgb);
+  --bs-link-color: var(--ciano);
+  --bs-link-color-rgb: var(--ciano-rgb);
+  --bs-link-hover-color: #8ae6f0;
+}
+body { background: radial-gradient(ellipse at top, #2a2c31, var(--grafite) 60%) fixed; }
+
+/* Faixa metade madeira, metade circuito, no topo dos cartões */
+.card { background: var(--grafite-2); border-color: var(--borda); overflow: hidden; }
+.card::before {
+  content: ""; display: block; height: 3px;
+  background: linear-gradient(90deg, var(--madeira-clara) 0 50%, var(--ciano) 50% 100%);
+}
+h1, h2, .marca { color: var(--cobre); letter-spacing: 0.02em; }
+h1 { font-weight: 700; }
+header { border-color: var(--borda) !important; }
+
+/* Botões em ciano, com brilho de circuito */
+.btn-primary {
+  --bs-btn-color: #0d1b1e; --bs-btn-bg: var(--ciano); --bs-btn-border-color: var(--ciano);
+  --bs-btn-hover-color: #0d1b1e; --bs-btn-hover-bg: #6fe0ec; --bs-btn-hover-border-color: #6fe0ec;
+  --bs-btn-active-bg: #2bb5c4; --bs-btn-active-color: #0d1b1e; font-weight: 600;
+}
+.btn-primary:hover { box-shadow: 0 0 12px rgba(var(--ciano-rgb), 0.45); }
+.btn-outline-primary {
+  --bs-btn-color: var(--ciano); --bs-btn-border-color: var(--ciano);
+  --bs-btn-hover-bg: var(--ciano); --bs-btn-hover-color: #0d1b1e; --bs-btn-hover-border-color: var(--ciano);
+}
+.form-control:focus { border-color: var(--ciano); box-shadow: 0 0 0 0.2rem rgba(var(--ciano-rgb), 0.25); }
+.border-primary { border-color: rgba(var(--ciano-rgb), 0.6) !important; }
+
+/* Custo em cobre: chama atenção sem parecer erro */
+.text-warning-emphasis, .custo { color: var(--cobre) !important; }
+
+/* Logo da tela de login: anel metade madeira, metade ciano */
+.logo-anel {
+  width: 96px; height: 96px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 3px solid transparent;
+  background-image: linear-gradient(var(--grafite), var(--grafite)),
+    linear-gradient(90deg, var(--madeira-clara) 50%, var(--ciano) 50%);
+  background-origin: border-box; background-clip: padding-box, border-box;
+  box-shadow: 0 0 18px rgba(var(--ciano-rgb), 0.3);
+}
+
+/* Lista, fotos e andamento */
 #produtos tr { cursor: pointer; }
+#produtos tr.table-active td { font-weight: 500; }
+.table { --bs-table-bg: transparent; --bs-table-hover-bg: rgba(var(--ciano-rgb), 0.06); --bs-table-active-bg: rgba(var(--ciano-rgb), 0.1); }
 .foto-mini { width: 48px; height: 48px; object-fit: cover; }
 .foto-grande { width: 160px; height: 160px; object-fit: cover; }
-.sem-foto { object-fit: contain; padding: 10px; opacity: 0.35; }
-#produtos tr.table-active td { font-weight: 500; }
+.foto-mini, .foto-grande { background: var(--grafite) !important; border-color: var(--borda) !important; }
+.sem-foto { object-fit: contain; padding: 10px; opacity: 0.5; }
 .etapas li { padding: 1px 0; }
 .etapas .icone { display: inline-block; width: 1.3em; text-align: center; font-weight: 700; }
-.confirmar { position: sticky; bottom: 1rem; z-index: 10; }
-pre { background: #f6f6f6; padding: 0.5rem; max-height: 300px; font-size: 0.8rem; }
+.list-group { --bs-list-group-bg: transparent; }
+.confirmar { position: sticky; bottom: 1rem; z-index: 10; background: #3a2d22; border-color: var(--madeira-clara); color: #f1e4d8; }
+pre { background: #141618; color: #c9d1d9; padding: 0.5rem; max-height: 300px; font-size: 0.8rem; border-radius: 4px; }
