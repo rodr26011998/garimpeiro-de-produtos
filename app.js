@@ -137,12 +137,13 @@ async function atualizar() {
 }
 
 // [web] liberar_gasto = false: o que gasta crédito fica desligado (a API também recusa)
-// "usa em média US$ 2,13 de crédito (média de 5 fichas)"
+// "usa em média US$ 1,12 de crédito (estimativa)" ou "(média de 3 fichas)"
 function mediaFicha() {
   const m = estado.media_ficha;
   if (!m || m.usd == null) return "";
   const usd = m.usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `usa em média US$ ${usd} de crédito (média de ${m.fichas} ficha${m.fichas === 1 ? "" : "s"})`;
+  const fonte = m.estimada ? "estimativa" : `média de ${m.fichas} ficha${m.fichas === 1 ? "" : "s"}`;
+  return `usa em média US$ ${usd} de crédito (${fonte})`;
 }
 
 function desenharBloqueio() {
