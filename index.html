@@ -10,18 +10,18 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <div class="container py-4" style="max-width: 920px">
+  <div class="container py-3 py-sm-4" style="max-width: 920px">
 
-    <header class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+    <header class="d-flex justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3">
       <div>
         <h1 class="h4 mb-1 d-flex align-items-center gap-2">
           <img src="icone.svg" alt="" width="28" height="28"> Garimpeiro de Produtos
         </h1>
-        <p class="text-secondary mb-0">Encontra produtos para imprimir em 3D e vender, e gera a ficha de impressão de cada um.</p>
+        <p class="text-secondary small mb-0 d-none d-sm-block">Encontra produtos para imprimir em 3D e vender, e gera a ficha de impressão de cada um.</p>
       </div>
-      <div id="usuario" class="text-end small" hidden>
+      <div id="usuario" class="text-end small text-nowrap" hidden>
         <div class="fw-semibold" id="nome"></div>
-        <div class="text-secondary">gasto hoje: <span id="gasto"></span></div>
+        <div id="topo-saldo" class="custo fw-semibold"></div>
         <button id="sair" class="btn btn-link btn-sm p-0">sair</button>
       </div>
     </header>
@@ -51,6 +51,25 @@
 
     <div id="tela-app" hidden>
 
+      <!-- Saldo (aparece quando a cobrança está ligada) -->
+      <section id="saldo" class="card mb-3" hidden>
+        <div class="card-body py-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+            <div>
+              <div class="small text-secondary">Seu saldo</div>
+              <div id="saldo-valor" class="h3 mb-0 custo"></div>
+            </div>
+            <div id="saldo-precos" class="small text-secondary text-sm-end"></div>
+          </div>
+          <p class="small mb-1 mt-2"><b>Para recarregar:</b> <span id="saldo-recarga"></span></p>
+          <p class="small text-secondary mb-2">O valor sai do saldo quando o pedido entra na fila. Se o pedido der erro, ele volta sozinho.</p>
+          <details class="small">
+            <summary>Extrato</summary>
+            <ul id="extrato" class="list-unstyled mb-0 mt-2"></ul>
+          </details>
+        </div>
+      </section>
+
       <!-- 1. Produtos -->
       <section class="card mb-3">
         <div class="card-body">
@@ -58,7 +77,7 @@
           <p class="text-secondary small">Tudo o que já está no banco. Clique num produto para ver os detalhes, baixar ou gerar a ficha de impressão.</p>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-              <thead><tr><th style="width: 64px"></th><th>Produto</th><th>Ficha de impressão</th><th>Preço sugerido</th></tr></thead>
+              <thead><tr><th style="width: 64px"></th><th>Produto</th><th>Ficha</th><th class="d-none d-sm-table-cell">Preço sugerido</th></tr></thead>
               <tbody id="produtos"></tbody>
             </table>
           </div>
@@ -95,7 +114,7 @@
             <p class="small text-secondary mb-1"><b>O agente faz:</b> mede a procura no Brasil, procura o modelo 3D e a licença, calcula o preço e escreve o anúncio.</p>
             <p class="small text-secondary mb-2"><b>Você recebe:</b> a ficha em PDF em 5 a 15 minutos (acompanhe em "Andamento").</p>
             <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha de impressão</button>
-            <div class="form-text text-warning-emphasis">gasta crédito: ~US$ 2 a 3</div>
+            <div id="custo-gerar" class="form-text text-warning-emphasis">gasta crédito: ~US$ 2 a 3</div>
           </div>
 
           <form id="form-medir" class="border rounded p-3" hidden>
@@ -146,10 +165,10 @@
             <ul id="fontes" class="list-unstyled small mb-0"></ul>
           </details>
           <form id="form-garimpo" class="row g-2 align-items-end">
-            <div class="col-auto"><label class="form-label">Quantidade</label>
-              <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="width: 7rem"></div>
-            <div class="col-auto"><button class="btn btn-primary">Garimpar</button></div>
-            <div class="col-12 form-text text-warning-emphasis mt-1">gasta crédito: ~US$ 3 a 10</div>
+            <div class="col-5 col-sm-auto"><label class="form-label">Quantidade</label>
+              <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="max-width: 7rem"></div>
+            <div class="col-7 col-sm-auto"><button class="btn btn-primary w-100">Garimpar</button></div>
+            <div id="custo-garimpo" class="col-12 form-text text-warning-emphasis mt-1">gasta crédito: ~US$ 3 a 10</div>
           </form>
         </div>
       </section>
@@ -157,15 +176,17 @@
       <!-- Confirmação de gasto (aparece só quando necessário) -->
       <div id="confirmar" class="alert alert-warning shadow confirmar" hidden>
         <p id="cf-texto" class="mb-2"></p>
-        <button id="cf-sim" class="btn btn-primary btn-sm">Sim, pode gastar</button>
-        <button id="cf-nao" class="btn btn-outline-secondary btn-sm">Cancelar</button>
+        <div class="d-flex flex-wrap gap-2">
+          <button id="cf-sim" class="btn btn-primary btn-sm">Confirmar</button>
+          <button id="cf-nao" class="btn btn-outline-secondary btn-sm">Cancelar</button>
+        </div>
       </div>
 
       <!-- 4. Andamento -->
       <section class="card mb-3">
         <div class="card-body">
           <h2 class="h5">4. Andamento</h2>
-          <p class="text-secondary small mb-1">Os pedidos rodam um por vez e a lista atualiza sozinha. Passe o mouse numa etapa para ver o que ela faz.</p>
+          <p class="text-secondary small mb-1">Os pedidos rodam um por vez e a lista atualiza sozinha.<span class="d-none d-md-inline"> Passe o mouse numa etapa para ver o que ela faz.</span></p>
           <p class="small text-secondary">
             <span class="text-success">✓ feito</span> · <span class="text-primary">● em andamento</span> ·
             <span>○ aguardando</span> · <span class="text-danger">✕ descartado ou erro</span> · – não chegou lá

@@ -82,6 +82,14 @@ function situacaoFicha(p) {
   if (p.status === "descartada") return ["descartado", "secondary"];
   return ["não gerada", "secondary"];
 }
+// centavos -> "R$ 20,00"
+const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const cobra = () => Boolean(estado && estado.cobranca && estado.cobranca.ligada);
+function precoAcao(tipo, n = 1) {
+  const c = estado.cobranca;
+  return tipo === "garimpo" ? c.produto_garimpo_centavos * n : c.ficha_centavos;
+}
+
 function precoTexto(p) {
   if (p.precos.length) return p.precos.map((x) => `${MARKET[x.marketplace] || x.marketplace} ${reais(x.preco)}`).join(" · ");
   return p.tem_pdf ? "falta peso e tempo" : "–";
@@ -117,8 +125,8 @@ async function atualizar() {
     estado = e;
     produtos = lista;
     $("nome").textContent = e.nome;
-    $("gasto").textContent = `US$ ${e.gasto_hoje_usd.toFixed(2)} de ${e.teto_diario_usd.toFixed(2)}`;
     $("g-qtd").max = e.max_produtos_garimpo;
+    desenharSaldo();
     desenharFontes(e.fontes || []);
     desenharProdutos();
     desenharPainel();
@@ -126,6 +134,49 @@ async function atualizar() {
     ocupado = pedidos.some((p) => p.status === "fila" || p.status === "rodando");
   } catch (err) { avisar(err.message); }
 }
+
+function desenharSaldo() {
+  const ligada = cobra();
+  $("saldo").hidden = !ligada;
+  if (!ligada) {
+    $("topo-saldo").textContent = `gasto hoje US$ ${estado.gasto_hoje_usd.toFixed(2)}`;
+    return;
+  }
+  const c = estado.cobranca;
+  $("topo-saldo").textContent = `saldo ${brl(c.saldo_centavos)}`;
+  $("saldo-valor").textContent = brl(c.saldo_centavos);
+  $("saldo-precos").replaceChildren(
+    el("div", `Ficha de impressão: ${brl(c.ficha_centavos)}`),
+    el("div", `Garimpo: ${brl(c.produto_garimpo_centavos)} por produto`),
+    el("div", "Peso e tempo, cadastro e foto: grátis"),
+  );
+  $("saldo-recarga").textContent = c.como_recarregar || "fale com o Rodrigo.";
+  const ul = $("extrato");
+  ul.replaceChildren();
+  if (!c.movimentos.length) ul.append(el("li", "Nenhuma movimentação ainda.", "text-secondary"));
+  for (const m of c.movimentos) {
+    const li = el("li", null, "d-flex justify-content-between gap-2 border-bottom py-1");
+    const quando = new Date(m.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    const esq = el("span");
+    esq.append(el("span", quando + " ", "text-secondary"), el("span", m.motivo));
+    const valor = el("span", (m.valor_centavos > 0 ? "+" : "") + brl(m.valor_centavos),
+      `text-nowrap ${m.valor_centavos > 0 ? "text-success" : ""}`);
+    li.append(esq, valor);
+    ul.append(li);
+  }
+  $("custo-gerar").textContent = `custa ${brl(precoAcao("produto"))} do seu saldo`;
+  atualizarCustoGarimpo();
+}
+
+function atualizarCustoGarimpo() {
+  if (!cobra()) return;
+  const n = Math.max(1, Number($("g-qtd").value) || 1);
+  const total = precoAcao("garimpo", n);
+  $("custo-garimpo").textContent = n > 1
+    ? `custa ${brl(total)} do seu saldo (${brl(precoAcao("garimpo"))} por produto)`
+    : `custa ${brl(total)} do seu saldo`;
+}
+$("g-qtd").oninput = atualizarCustoGarimpo;
 
 function desenharFontes(fontes) {
   const ul = $("fontes");
@@ -159,9 +210,11 @@ function desenharProdutos() {
     tdFoto.append(mini);
     const nome = el("td");
     nome.append(el("div", p.produto), el("div", `código ${p.codigo}`, "small text-secondary"));
+    // no celular a coluna de preço some e o preço vai para baixo do nome
+    if (p.precos.length) nome.append(el("div", precoTexto(p), "small d-sm-none"));
     const ficha = el("td");
     ficha.append(badge(...situacaoFicha(p)));
-    const preco = el("td", precoTexto(p), p.precos.length ? "" : "text-secondary small");
+    const preco = el("td", precoTexto(p), `d-none d-sm-table-cell ${p.precos.length ? "" : "text-secondary small"}`);
     tr.append(tdFoto, nome, ficha, preco);
     tr.onclick = () => { selecionado = p.id; desenharProdutos(); desenharPainel(); $("painel").scrollIntoView({ behavior: "smooth" }); };
     corpo.append(tr);
@@ -336,10 +389,11 @@ function desenharPedidos(lista) {
   for (const p of lista) {
     const li = el("li", null, "list-group-item px-0");
     const [rotulo, cor] = STATUS_PEDIDO[p.status];
-    const topo = el("div", null, "d-flex justify-content-between gap-2");
+    const topo = el("div", null, "d-flex justify-content-between align-items-start gap-2 text-break");
     topo.append(el("span", p.descricao, "fw-semibold"), badge(rotulo, cor));
     const quando = new Date(p.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-    const custo = p.custo_usd != null ? ` · custou US$ ${p.custo_usd.toFixed(2)}` : "";
+    let custo = p.custo_usd != null ? ` · crédito usado US$ ${p.custo_usd.toFixed(2)}` : "";
+    if (p.cobrado_centavos) custo += ` · ${brl(p.cobrado_centavos)} do saldo${p.estornado ? " (devolvido)" : ""}`;
     li.append(topo, el("div", `${p.usuario} · ${quando}${custo}`, "small text-secondary mb-2"));
     if (p.status === "recusado" && p.motivo) li.append(el("div", p.motivo, "small text-danger"));
 
@@ -364,9 +418,19 @@ function desenharPedidos(lista) {
 }
 
 // --- confirmação de gasto (na própria página) -------------------------------
-function confirmarGasto(texto, acao) {
-  const gasto = estado ? ` Gasto de hoje: US$ ${estado.gasto_hoje_usd.toFixed(2)} de ${estado.teto_diario_usd.toFixed(2)}.` : "";
-  $("cf-texto").textContent = texto + gasto;
+// Com cobrança: mostra preço e saldo; sem saldo, nem oferece confirmar.
+function confirmarGasto(texto, acao, preco) {
+  let extra = estado ? ` Gasto de hoje: US$ ${estado.gasto_hoje_usd.toFixed(2)} de ${estado.teto_diario_usd.toFixed(2)}.` : "";
+  if (cobra()) {
+    const saldo = estado.cobranca.saldo_centavos;
+    if (saldo < preco) {
+      avisar(`Saldo insuficiente: você tem ${brl(saldo)} e isso custa ${brl(preco)}. ${estado.cobranca.como_recarregar}`, "warning");
+      $("saldo").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    extra = ` Custa ${brl(preco)}: seu saldo vai de ${brl(saldo)} para ${brl(saldo - preco)}.`;
+  }
+  $("cf-texto").textContent = texto + extra;
   pendente = acao;
   $("confirmar").hidden = false;
   $("cf-sim").focus();
@@ -389,8 +453,12 @@ async function pedir(corpo, sucesso) {
 $("bt-gerar").onclick = () => {
   const p = produtos.find((x) => x.id === selecionado);
   if (!p) return;
-  confirmarGasto(`Gerar a ficha de impressão de "${p.produto}" gasta cerca de US$ 2 a 3 de crédito.`,
-    () => pedir({ tipo: "produto", produto_id: p.id }, "Pedido na fila. Acompanhe em \"4. Andamento\"."));
+  const texto = cobra()
+    ? `Gerar a ficha de impressão de "${p.produto}" (5 a 15 minutos).`
+    : `Gerar a ficha de impressão de "${p.produto}" gasta cerca de US$ 2 a 3 de crédito.`;
+  confirmarGasto(texto,
+    () => pedir({ tipo: "produto", produto_id: p.id }, "Pedido na fila. Acompanhe em \"4. Andamento\"."),
+    cobra() ? precoAcao("produto") : 0);
 };
 
 $("bt-baixar").onclick = comErro(async () => {
@@ -454,8 +522,12 @@ $("form-produto").onsubmit = comErro(async (ev) => {
 
 $("form-garimpo").onsubmit = comErro(async () => {
   const n = Number($("g-qtd").value);
-  confirmarGasto(`Garimpar ${n} produto(s) gasta cerca de US$ 3 a 10 de crédito e leva de 10 a 30 minutos.`,
-    () => pedir({ tipo: "garimpo", produtos: n }, "Garimpo na fila. Acompanhe em \"4. Andamento\"."));
+  const texto = cobra()
+    ? `Garimpar ${n} produto(s) (10 a 30 minutos).`
+    : `Garimpar ${n} produto(s) gasta cerca de US$ 3 a 10 de crédito e leva de 10 a 30 minutos.`;
+  confirmarGasto(texto,
+    () => pedir({ tipo: "garimpo", produtos: n }, "Garimpo na fila. Acompanhe em \"4. Andamento\"."),
+    cobra() ? precoAcao("garimpo", n) : 0);
 });
 
 $("sair").onclick = sair;
