@@ -127,12 +127,24 @@ async function atualizar() {
     $("nome").textContent = e.nome;
     $("g-qtd").max = e.max_produtos_garimpo;
     desenharSaldo();
+    desenharBloqueio();
     desenharFontes(e.fontes || []);
     desenharProdutos();
     desenharPainel();
     desenharPedidos(pedidos);
     ocupado = pedidos.some((p) => p.status === "fila" || p.status === "rodando");
   } catch (err) { avisar(err.message); }
+}
+
+// [web] liberar_gasto = false: o que gasta crédito fica desligado (a API também recusa)
+function desenharBloqueio() {
+  const livre = estado.liberar_gasto !== false;
+  const aviso = "desligado por enquanto: gasta crédito";
+  $("bt-gerar").disabled = !livre;
+  $("form-garimpo").querySelector("button").disabled = !livre;
+  $("g-qtd").disabled = !livre;
+  if (!livre) { $("custo-gerar").textContent = aviso; $("custo-garimpo").textContent = aviso; }
+  return livre;
 }
 
 function desenharSaldo() {
