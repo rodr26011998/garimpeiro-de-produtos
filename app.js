@@ -1,14 +1,18 @@
-// Garimpeiro de Produtos (agente3d): página simples que conversa com a API rodando no PC (ver docs/web.md).
+// Garimpeiro de Produtos (agente3d): página simples que conversa com a API (Render ou este PC; ver docs/web.md).
 // Sem prompt()/confirm(): o navegador embutido do VS Code não mostra essas janelas.
 // Todo texto vindo da API entra com textContent, nunca como HTML.
 
 const $ = (id) => document.getElementById(id);
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
-// ?servidor=https://... no link preenche o endereço da API (muda a cada reinício do túnel).
-const SERVIDOR_LINK = new URLSearchParams(location.search).get("servidor");
-if (SERVIDOR_LINK && /^https?:\/\//.test(SERVIDOR_LINK)) localStorage.setItem("api", SERVIDOR_LINK.replace(/\/+$/, ""));
-let api = localStorage.getItem("api") || (LOCAL ? "http://127.0.0.1:8000" : "");
+// Endereço da API (D28, docs/web.md): vem de servidor.json, publicado junto com a página
+// (`agente3d no-ar` atualiza a cada túnel novo; no Render é fixo). Ninguém digita nada, e
+// só quem escreve no repositório da página decide para onde vão a senha e o token; o link
+// ?servidor= saiu por isso (D27). O campo "Servidor" só aparece no teste local ou se o
+// arquivo faltar.
+const ENDERECO_VALIDO = /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i;
+let api = LOCAL ? localStorage.getItem("api") || "http://127.0.0.1:8000" : "";
 let token = localStorage.getItem("token") || "";
+let foraDoAr = false; // a última chamada não achou o servidor
 let timer = null;
 let produtos = [];
 let selecionado = null; // id do produto aberto no painel
@@ -31,7 +35,16 @@ function avisar(texto, tipo = "danger") {
   m.textContent = texto || "";
   m.className = `alert alert-${tipo} py-2`;
 }
-async function chamar(caminho, opcoes = {}) {
+// Lê o endereço publicado em servidor.json ("" se faltar ou for inválido).
+async function lerServidor() {
+  try {
+    const r = await fetch(`servidor.json?t=${Date.now()}`, { cache: "no-store" });
+    const endereco = String((await r.json()).api || "").replace(/\/+$/, "");
+    return ENDERECO_VALIDO.test(endereco) ? endereco : "";
+  } catch { return ""; }
+}
+
+async function chamar(caminho, opcoes = {}, depoisDeReler = false) {
   let resp;
   try {
     resp = await fetch(api + caminho, {
@@ -39,7 +52,13 @@ async function chamar(caminho, opcoes = {}) {
       headers: { "Content-Type": "application/json", ...opcoes.headers, Authorization: "Bearer " + token },
     });
   } catch {
-    throw new Error("Não consegui falar com o servidor. Ele está ligado? O endereço está certo?");
+    // O túnel pode ter trocado de endereço: relê o publicado e tenta de novo, uma vez.
+    if (!LOCAL && !depoisDeReler) {
+      const novo = await lerServidor();
+      if (novo && novo !== api) { api = novo; return chamar(caminho, opcoes, true); }
+    }
+    foraDoAr = true;
+    throw new Error("O servidor está fora do ar agora. A página tenta de novo sozinha.");
   }
   if (resp.status === 401 && caminho !== "/api/login") { sair(); throw new Error("Sessão expirada. Entre de novo."); }
   if (!resp.ok) {
@@ -126,6 +145,7 @@ async function atualizar() {
     desenharPainel();
     desenharPedidos(pedidos);
     ocupado = pedidos.some((p) => p.status === "fila" || p.status === "rodando");
+    if (foraDoAr) { foraDoAr = false; avisar(""); } // voltou: tira o aviso
   } catch (err) { avisar(err.message); }
 }
 
@@ -456,8 +476,10 @@ $("pn-arquivo").onchange = comErro(async (ev) => {
 $("pn-fechar").onclick = () => { selecionado = null; desenharProdutos(); desenharPainel(); };
 
 $("form-login").onsubmit = comErro(async () => {
-  api = $("api").value.trim().replace(/\/+$/, "");
-  localStorage.setItem("api", api);
+  if (!$("campo-servidor").hidden) {
+    api = $("api").value.trim().replace(/\/+$/, "");
+    if (LOCAL) localStorage.setItem("api", api);
+  }
   const r = await postar("/api/login", { login: $("login").value, senha: $("senha").value });
   token = r.token;
   localStorage.setItem("token", token);
@@ -488,5 +510,11 @@ $("form-garimpo").onsubmit = comErro(async () => {
 });
 
 $("sair").onclick = sair;
-$("api").value = api;
-mostrar(Boolean(token && api));
+(async () => {
+  if (!LOCAL) api = await lerServidor();
+  $("api").value = api;
+  const pedirServidor = LOCAL || !api; // começa escondido no HTML: sem piscar na tela
+  $("campo-servidor").hidden = !pedirServidor;
+  $("api").required = pedirServidor;
+  mostrar(Boolean(token && api));
+})();
