@@ -26,9 +26,13 @@ let estado = null;
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
 const detalhes = {}; // id -> { versao, dados }: a justificativa, pedida ao abrir o produto (D33)
 
+// Pedido que ainda vai rodar: na fila, rodando ou esperando a IA grátis voltar (D35).
+const ativoPed = (p) => ["fila", "rodando", "aguardando"].includes(p.status);
+const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 // Estado de um pedido: [texto, classe do ponto colorido]
 const STATUS_PEDIDO = {
-  fila: ["na fila", "parado"], rodando: ["rodando", "acao"], concluido: ["concluído", "ok"],
+  fila: ["na fila", "parado"], rodando: ["rodando", "acao"], aguardando: ["esperando a IA", "atencao"],
+  concluido: ["concluído", "ok"],
   erro: ["erro", "atencao"], recusado: ["recusado", "atencao"], interrompido: ["interrompido", "atencao"],
 };
 const VENDA = { permitida: "pode vender", proibida: "não pode vender", verificar: "conferir a licença" };
@@ -106,6 +110,9 @@ function mostrarFoto(img, p) {
 // Onde o produto está, numa frase só: [texto, classe do ponto].
 const descartado = (p) => p.status === "descartada" && !p.tem_pdf;
 function situacao(p) {
+  if (p.pedido_ativo && pedidos.some((x) => x.produto_id === p.id && x.status === "aguardando")) {
+    return ["Esperando a IA grátis (volta sozinho)", "atencao"];
+  }
   if (p.pedido_ativo) return ["Gerando a ficha…", "acao"];
   if (descartado(p)) return ["Descartado", "parado"];
   if (!p.tem_pdf) return ["Gerar a ficha", "acao"];
@@ -443,7 +450,7 @@ const ETAPAS_MEDIR = [
   ["Ficha", "atualiza o PDF"],
 ];
 const RADAR = ["Radar", "procura produtos que já vendem"];
-const ICONE = { feito: "✓", rodando: "●", aguardando: "○", descartado: "✕", erro: "✕", pulado: "–" };
+const ICONE = { feito: "✓", rodando: "●", aguardando: "○", descartado: "✕", erro: "✕", pulado: "–" }; // aguardando: na fila ou pausado
 const COR = { feito: "text-success", rodando: "text-primary", aguardando: "text-secondary",
   descartado: "text-danger", erro: "text-danger", pulado: "text-secondary" };
 
@@ -478,8 +485,9 @@ function lerEtapas(pedido) {
       radar.estado = "feito";
       radar.detalhe = `${m[1]} novo(s), ${m[2]} já conhecido(s)`;
     } else if ((m = l.match(/^\[(\d+)\] (.+?) \(força/))) {
-      atual = { nome: m[2], etapas: ETAPAS_PRODUTO.map(novaEtapa) };
-      produtos.push(atual);
+      atual = produtos.find((x) => x.nome === m[2]);
+      if (atual) atual.etapas = ETAPAS_PRODUTO.map(novaEtapa); // nova tentativa: recomeça
+      else { atual = { nome: m[2], etapas: ETAPAS_PRODUTO.map(novaEtapa) }; produtos.push(atual); }
     } else if (!atual) continue;
     else if (l === "Termômetro Brasil...") marcar(0, "rodando");
     else if ((m = l.match(/^demanda (\d+)\/100, concorrência (\w+)/))) {
@@ -512,6 +520,12 @@ function lerEtapas(pedido) {
 // Pedido que terminou com erro: a etapa que estava rodando vira erro, as seguintes ficam puladas.
 function fecharComFalha(etapas, pedido, ativo) {
   if (ativo) return;
+  if (pedido.status === "aguardando") {
+    for (const e of etapas) {
+      if (e.estado === "rodando" || e.estado === "erro") { e.estado = "aguardando"; e.detalhe = `pausado: volta às ${hora(pedido.tentar_em)}`; }
+    }
+    return;
+  }
   const falhou = pedido.status === "erro" || pedido.status === "interrompido";
   for (const e of etapas) {
     if (e.estado === "rodando") {
@@ -591,15 +605,15 @@ function topoPedido(p) {
   let extra = `${quando} · ${p.usuario}`;
   if (n) extra += ` · ${n} descartado(s) pelos critérios de venda`;
   else if (p.status === "erro" || p.status === "interrompido") extra += ` · ${motivoCurto(p)}`;
+  else if (p.status === "aguardando") extra += ` · ${p.motivo || "IA indisponível"}; tenta de novo às ${hora(p.tentar_em)}`;
   topo.append(el("div", extra, "small text-secondary"));
   return topo;
 }
 
 // Rodando e na fila: abertos, no alto. Os que terminaram: fechados, um clique abre.
 function desenharPedidos(lista) {
-  const ativo = (p) => p.status === "fila" || p.status === "rodando";
-  const ativos = lista.filter(ativo);
-  const anteriores = lista.filter((p) => !ativo(p));
+  const ativos = lista.filter(ativoPed);
+  const anteriores = lista.filter((p) => !ativoPed(p));
   $("n-andamento").hidden = !ativos.length;
   $("n-andamento").textContent = ativos.length;
   $("sem-pedidos").hidden = lista.length > 0;
@@ -634,7 +648,6 @@ function desenharPedidos(lista) {
 }
 
 // --- orientação (D34): de onde veio, onde está, o que está acontecendo, para onde ir ---
-const ativoPed = (p) => p.status === "fila" || p.status === "rodando";
 function desde(iso) {
   const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
   if (min < 1) return "há menos de 1 min";
@@ -643,6 +656,7 @@ function desde(iso) {
 // Em que ponto um pedido rodando está, numa frase.
 function etapaAtual(ped) {
   if (ped.status === "fila") return "esperando a vez";
+  if (ped.status === "aguardando") return "esperando a IA grátis";
   const { radar, produtos: itens } = lerEtapas(ped);
   if (radar && radar.estado === "rodando") return "Radar procurando produtos";
   for (const it of itens) {
@@ -652,6 +666,10 @@ function etapaAtual(ped) {
   return radar && radar.estado === "feito" ? "avaliando os produtos encontrados" : "começando";
 }
 function frasePedido(ped) {
+  if (ped.status === "aguardando") {
+    return `Esperando a IA grátis: ${tituloPedido(ped)}. ${ped.motivo ? ped.motivo[0].toUpperCase() + ped.motivo.slice(1) + "; " : ""}`
+      + `tento de novo sozinho às ${hora(ped.tentar_em)} (nova tentativa ${ped.tentativas} de 6). O que já foi feito está salvo.`;
+  }
   if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
   return `Rodando: ${tituloPedido(ped)} · ${etapaAtual(ped)} · ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
@@ -667,6 +685,7 @@ const n = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
 
 const FRASE_SITUACAO = {
   "Gerando a ficha…": ["gerando a ficha", "gerando a ficha"],
+  "Esperando a IA grátis (volta sozinho)": ["esperando a IA", "esperando a IA"],
   "Gerar a ficha": ["sem ficha", "sem ficha"],
   "Informar peso e tempo": ["esperando peso e tempo", "esperando peso e tempo"],
   "Comprar a licença antes de vender": ["com licença a comprar", "com licença a comprar"],
@@ -678,7 +697,7 @@ function desenharOnde() {
   const rota = rotaDe(location.hash);
   const p = selecionado && produtos.find((x) => x.id === selecionado);
   const rodando = pedidos.filter(ativoPed);
-  const atual = rodando.find((x) => x.status === "rodando") || rodando[0];
+  const atual = rodando.find((x) => x.status === "rodando") || rodando.find((x) => x.status === "fila") || rodando[0];
   const ir = [];
   let trilha = [];
   let agora = ["", "parado"];
@@ -690,7 +709,7 @@ function desenharOnde() {
     trilha = [["Produtos", "#produtos"], [p.produto]];
     const ped = rodando.find((x) => x.produto_id === p.id);
     const [rotulo, classe] = situacao(p);
-    if (ped) agora = [frasePedido(ped), "acao"];
+    if (ped) agora = [frasePedido(ped), ped.status === "aguardando" ? "atencao" : "acao"];
     else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}.`, "parado"];
     else if (!p.tem_pdf) agora = ["Ainda sem ficha. Próximo passo: gerar a ficha (5 a 15 min).", classe];
     else if (p.venda === "proibida") agora = ["Ficha pronta, mas a licença não permite vender: compre a licença antes de anunciar.", classe];
@@ -724,7 +743,7 @@ function desenharOnde() {
     const ia = estado.ia || {};
     const motivo = estado.bloqueio_geracao || (ia.limite_atingido ? `a IA grátis parou; volta ${dataHora(ia.parado_ate)}` : "");
     if (motivo) agora = [`Garimpar está parado: ${motivo}.`, "atencao"];
-    else if (atual) agora = [`${frasePedido(atual)} Um pedido novo entra na fila.`, "acao"];
+    else if (atual) agora = [`${frasePedido(atual)} Um pedido novo entra na fila.`, atual.status === "aguardando" ? "atencao" : "acao"];
     else agora = ["Nada rodando: o garimpo começa assim que você pedir.", "parado"];
     if (rodando.length) ir.push(linkIr(`Andamento (${rodando.length} rodando)`, "#andamento"));
     else ir.push(linkIr("Andamento", "#andamento"));
@@ -734,7 +753,8 @@ function desenharOnde() {
     const fila = rodando.filter((x) => x.status === "fila").length;
     const ultimo = pedidos.find((x) => !ativoPed(x));
     if (atual) {
-      agora = [frasePedido(atual) + (fila && atual.status === "rodando" ? ` Mais ${n(fila, "pedido", "pedidos")} na fila.` : ""), "acao"];
+      agora = [frasePedido(atual) + (fila && atual.status === "rodando" ? ` Mais ${n(fila, "pedido", "pedidos")} na fila.` : ""),
+        atual.status === "aguardando" ? "atencao" : "acao"];
     } else if (ultimo) {
       const [txt, classe] = semAprovados(ultimo) ? ["nenhum aprovado", "atencao"] : STATUS_PEDIDO[ultimo.status];
       agora = [`Nada rodando. Último: ${tituloPedido(ultimo)}, ${txt} ${dataHora(ultimo.terminado_em || ultimo.criado_em)}.`, classe];
