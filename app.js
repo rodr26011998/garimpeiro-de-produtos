@@ -253,6 +253,11 @@ function desenharPainel() {
   linha("Modelo 3D", p.modelo);
   linha("Licença", p.venda ? badge(...VENDA[p.venda]) : "–");
   linha("Preço sugerido", precoTexto(p));
+  if (p.variacoes?.length) {
+    const lista = el("ul", null, "mb-0 ps-3");
+    for (const v of p.variacoes) lista.append(el("li", v));
+    linha("Kits e variações", lista);
+  }
 
   $("pn-baixar").hidden = !p.tem_pdf;
   $("form-medir").hidden = !p.tem_pdf || p.pedido_ativo;
