@@ -62,7 +62,8 @@ async function chamar(caminho, opcoes = {}, depoisDeReler = false) {
   try {
     resp = await fetch(api + caminho, {
       ...opcoes,
-      headers: { "Content-Type": "application/json", ...opcoes.headers, Authorization: "Bearer " + token },
+      // ngrok-skip-browser-warning: sem ele o ngrok grátis responde com uma página de aviso (D52)
+      headers: { "Content-Type": "application/json", ...opcoes.headers, Authorization: "Bearer " + token, "ngrok-skip-browser-warning": "1" },
     });
   } catch {
     // O túnel pode ter trocado de endereço: relê o publicado e tenta de novo, uma vez.
@@ -176,7 +177,7 @@ window.addEventListener("hashchange", (ev) => {
 });
 
 function sair() {
-  if (token) fetch(api + "/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
+  if (token) fetch(api + "/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token, "ngrok-skip-browser-warning": "1" } }).catch(() => {});
   token = "";
   localStorage.removeItem("token");
   selecionado = null;
