@@ -149,12 +149,12 @@ function mostrar(logado) {
   if (logado) { irPara(); ciclo(); }
 }
 
-// Lê o endereço (#produtos, #kits, #buscar, #andamento, #produto/<id>, #kit/<id>) e mostra a tela certa.
+// Lê o endereço (#produtos, #kits, #buscar, #andamento, #guia, #produto/<id>, #kit/<id>) e mostra a tela certa.
 function irPara() {
   const [tela, id] = (location.hash.slice(1) || "produtos").split("/");
   selecionado = tela === "produto" && id ? id : null;
   kitAberto = tela === "kit" && id ? id : null;
-  aba = kitAberto ? "kits" : ["buscar", "kits", "andamento"].includes(tela) ? tela : "produtos";
+  aba = kitAberto ? "kits" : ["buscar", "kits", "andamento", "guia"].includes(tela) ? tela : "produtos";
   document.querySelectorAll(".abas a").forEach((a) => {
     const atual = a.dataset.aba === aba;
     a.classList.toggle("ativa", atual);
@@ -164,6 +164,7 @@ function irPara() {
   $("tela-kits").hidden = aba !== "kits" || Boolean(kitAberto);
   $("tela-buscar").hidden = aba !== "buscar";
   $("tela-andamento").hidden = aba !== "andamento";
+  $("tela-guia").hidden = aba !== "guia";
   desenharPainel();
   desenharKit();
   if (estado) desenharOnde();
@@ -204,7 +205,7 @@ async function atualizar() {
     $("g-qtd").max = e.max_produtos_garimpo;
     desenharLimite();
     desenharBloqueio();
-    desenharCriterios();
+    desenharGuia();
     desenharProdutos();
     desenharPainel();
     desenharListaKits();
@@ -518,7 +519,21 @@ function preencherPorque(j) {
   }
 }
 
-// Aba Buscar: os critérios em uso (vêm do config pela API) e a ajuda do interruptor de kits.
+// Aba Guia (D53): fontes, foco e critérios em uso, vindos do config pela API.
+function desenharGuia() {
+  const fontes = $("guia-fontes");
+  fontes.replaceChildren();
+  for (const f of estado.fontes || []) {
+    const li = el("li", "", f.ativa ? "ok" : "pendente");
+    const corpo = el("span");
+    corpo.append(el("b", f.nome), `: ${f.situacao}`, el("span", f.traz, "regra"));
+    li.append(el("span", f.ativa ? "✓" : "–", "sinal"), corpo);
+    fontes.append(li);
+  }
+  $("guia-foco").textContent = estado.foco ? ` (${estado.foco})` : "";
+  $("guia-max").textContent = estado.max_produtos_garimpo || 3;
+  desenharCriterios();
+}
 function desenharCriterios() {
   const lista = estado.criterios || [];
   const ol = $("criterios");
@@ -573,9 +588,6 @@ function desenharAjudaKits() {
   const ligado = $("g-kits").checked;
   desenharPrevia();
   $("g-qtd-rotulo").textContent = ligado ? "Quantos kits" : "Quantos";
-  $("g-kits-ajuda").textContent = ligado
-    ? "Ligado: o agente monta kits de 2 ou 3 produtos diferentes que se usam juntos (ex.: porta-escova + saboneteira + porta-cotonete). Cada item passa sozinho pelos critérios; o kit fecha com pelo menos 2."
-    : "Desligado: produtos avulsos, um por anúncio.";
 }
 $("g-kits").onchange = desenharAjudaKits;
 desenharAjudaKits();
@@ -818,7 +830,7 @@ function frasePedido(ped) {
   if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
   return `Rodando: ${tituloPedido(ped)}. Agora: ${etapaAtual(ped)}, começou ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
-const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", kits: "Kits", andamento: "Andamento" };
+const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", kits: "Kits", andamento: "Andamento", guia: "Guia" };
 function rotuloRota(rota) {
   const [tela, id] = rota.split("/");
   if (tela === "produto") return produtos.find((x) => x.id === id)?.produto || "o produto";
@@ -927,6 +939,11 @@ function desenharOnde() {
     if (rodando.length) ir.push(linkIr(`Andamento (${rodando.length} rodando)`, "#andamento"));
     else ir.push(linkIr("Andamento", "#andamento"));
     ir.push(linkIr(`Produtos (${produtos.filter(FILTROS.ativos[1]).length} em aberto)`, "#produtos"));
+  } else if (aba === "guia") {
+    trilha = [["Guia"]];
+    agora = ["Como o Garimpeiro funciona, de onde vêm os produtos e como o agente escolhe.", "parado"];
+    ir.push(linkIr("Buscar", "#buscar"));
+    ir.push(linkIr("Produtos", "#produtos"));
   } else {
     trilha = [["Andamento"]];
     const fila = rodando.filter((x) => x.status === "fila").length;

@@ -51,6 +51,7 @@
         <a href="#buscar" data-aba="buscar">Buscar</a>
         <a href="#kits" data-aba="kits">Kits <span id="n-kits" class="contador"></span></a>
         <a href="#andamento" data-aba="andamento">Andamento <span id="n-andamento" class="contador ativo" hidden></span></a>
+        <a href="#guia" data-aba="guia">Guia</a>
       </nav>
 
       <!-- D34: em toda tela, de onde veio, onde está, o que está acontecendo e para onde ir -->
@@ -82,8 +83,6 @@
         <p id="kt-porque" class="mb-3"></p>
         <section class="explica">
           <h3 class="h6">Itens do kit</h3>
-          <p class="small text-secondary mb-2">Cada item passa sozinho pelos critérios de venda e tem a própria ficha.
-            O kit fecha com pelo menos 2 itens aprovados.</p>
           <ul id="kt-itens" class="checagem mb-0"></ul>
         </section>
         <section class="explica mt-3">
@@ -124,7 +123,6 @@
 
         <div id="pn-gerar" class="proximo" hidden>
           <b>Próximo passo: gerar a ficha</b>
-          <p class="small text-secondary my-1">Procura, modelo 3D e anúncio num PDF. Leva de 5 a 15 min.</p>
           <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha</button>
           <div id="aviso-gerar" class="form-text" hidden></div>
         </div>
@@ -162,13 +160,10 @@
 
       <!-- Buscar -->
       <section id="tela-buscar" hidden>
-        <p class="small text-secondary mb-3">O agente acha o que já vende no Brasil e traz com ficha. Leva de 10 a 30 min por produto.</p>
         <form id="form-garimpo" class="form-estreito">
           <div class="mb-3"><label class="form-label" for="g-categoria">Categoria <span class="text-secondary small">(opcional)</span></label>
             <input id="g-categoria" class="form-control" maxlength="150" placeholder="banheiro, pet, jardim" autocomplete="off" aria-describedby="g-categoria-ajuda g-previa">
-            <div id="g-categoria-ajuda" class="form-text">Em branco: cozinha, mesa, escritório e TI. Para mais de uma,
-              separe com vírgula (até 3): cada categoria vira uma busca separada. Só nomes de categoria:
-              conteúdo adulto (+18), armas, drogas, frases e links são recusados.</div>
+            <div id="g-categoria-ajuda" class="form-text">Até 3, separadas por vírgula.</div>
             <div id="g-previa" class="form-text" aria-live="polite"></div></div>
           <div class="d-flex align-items-end gap-3 mb-3">
             <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos</label>
@@ -178,32 +173,9 @@
               <label class="form-check-label" for="g-kits">Montar kits</label>
             </div>
           </div>
-          <p id="g-kits-ajuda" class="form-text mt-n2 mb-3"></p>
           <button class="btn btn-primary">Garimpar</button>
           <div id="aviso-garimpo" class="form-text" hidden></div>
         </form>
-
-        <!-- D33: onde os kits aparecem e como o agente escolhe, à vista -->
-        <section class="explica mt-4">
-          <h3 class="h6">Onde aparecem os kits</h3>
-          <p class="small mb-2">Um kit junta <b>2 ou 3 produtos diferentes</b> que o cliente usa juntos, vendidos
-            num anúncio só (ex.: bancada do banheiro: porta-escova, saboneteira e porta-cotonete).</p>
-          <ol class="small mb-0">
-            <li><b>Na aba <a href="#kits">Kits</a></b>: cada kit com os itens, por que vendem juntos e as contas
-              somadas (tempo, custo, preço de referência e margem).</li>
-            <li><b>Cada item</b> também aparece sozinho na lista, com a etiqueta <span class="etiqueta">kit</span>
-              e a própria ficha: ele precisa passar nos critérios abaixo por conta própria.</li>
-          </ol>
-        </section>
-
-        <section class="explica mt-3">
-          <h3 class="h6">Como o agente escolhe</h3>
-          <p class="small text-secondary mb-2">Todo produto garimpado passa por estes critérios. Se falhar em um,
-            é descartado, e o motivo aparece no filtro Descartados e em Andamento. Os critérios
-            <span id="crit-demanda"></span> são conferidos quando o agente mede a procura no Brasil; os outros,
-            depois de calcular o custo. Na tela de cada produto, "Por que foi escolhido" mostra o resultado de cada um.</p>
-          <ol id="criterios" class="criterios small mb-0"></ol>
-        </section>
 
         <details class="mais mt-4">
           <summary>Já tenho uma ideia</summary>
@@ -228,6 +200,111 @@
           <ul id="pedidos" class="lista lista-pedidos"></ul>
         </div>
         <p id="sem-pedidos" class="text-secondary small" hidden>Nenhum pedido ainda.</p>
+      </section>
+
+      <!-- Guia (D53): tudo o que explica o Garimpeiro fica aqui; as outras abas têm só ação e
+           estado. Fontes, foco e critérios vêm da API (config.toml), o resto é texto fixo. -->
+      <section id="tela-guia" class="guia" hidden>
+        <section class="explica">
+          <h3 class="h6">Como funciona</h3>
+          <ol class="small mb-0">
+            <li><b>Garimpar</b> (aba <a href="#buscar">Buscar</a>): o agente pesquisa o que está em alta e o que já
+              vende no Brasil e traz os candidatos. Leva de 10 a 30 min por produto.</li>
+            <li><b>Procura no Brasil</b>: mede a procura e os preços dos concorrentes no Mercado Livre e na Shopee.
+              Quem aprova ou descarta são os critérios de venda, calculados por código, não pela IA.</li>
+            <li><b>Modelo 3D</b>: procura o arquivo (Printables e Thingiverse primeiro) e confere se a licença
+              permite vender as peças.</li>
+            <li><b>Custo</b>: filamento, tempo de máquina, taxas do marketplace e margem, calculados por código.</li>
+            <li><b>Anúncio e ficha</b>: título, descrição e avisos para publicar, tudo num PDF. Gerar a ficha de um
+              produto leva de 5 a 15 min.</li>
+            <li><b>Peso e tempo</b>: imprima uma unidade e informe os gramas e as horas reais (45 min = 0.75). O
+              custo e a margem passam a usar esses números.</li>
+          </ol>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">De onde vêm os produtos</h3>
+          <p class="small mb-2">O agente junta dados do dia, vindos de APIs oficiais, com uma pesquisa na web feita
+            pela IA (Gemini, plano grátis, com buscas pela Tavily). Situação de cada fonte agora:</p>
+          <ul id="guia-fontes" class="checagem small mb-2"></ul>
+          <h4>Quanto vale cada sinal</h4>
+          <ul class="small mb-0">
+            <li>Procura no Brasil (buscas em alta, anúncios com "+100 vendidos") vale mais que repercussão lá fora.
+              Um produto que aparece em mais de uma fonte é um sinal forte.</li>
+            <li><b>YouTube</b>: visualizações por dia medem repercussão, não venda.</li>
+            <li><b>Thingiverse</b>: mostra que dá para imprimir e o que chama atenção, não que vende. Muitos modelos
+              têm licença que proíbe vender.</li>
+            <li><b>CJ Dropshipping</b>: quantas lojas anunciam, não quantas venderam. O importado barato é o
+              concorrente da peça impressa; só vale se a versão impressa tiver uma vantagem.</li>
+            <li><b>Mercado Livre e Shopee</b>: as páginas bloqueiam leitura automática, então o agente usa o que
+              aparece nos resultados de busca.</li>
+          </ul>
+          <p class="small text-secondary mt-2 mb-0">Fora do garimpo: Reddit, TikTok, Instagram, Google Trends,
+            MakerWorld e Cults3D (sem API grátis, ou bloqueiam a leitura automática).</p>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">O que faz um bom candidato</h3>
+          <ul class="small mb-2">
+            <li>Tem uma razão para ser comprado de uma loja de impressão 3D: personalização, compatibilidade com um
+              aparelho específico, tamanho sob medida ou um nicho que quase ninguém vende pronto.</li>
+            <li>Imprime em até 3 horas, cabe numa impressora doméstica (até ~25 cm por peça) e aguenta o envio pelos
+              Correios.</li>
+            <li>Tem design genérico, publicado por vários designers: fica mais fácil achar arquivo com licença que
+              permita vender.</li>
+            <li>Cada candidato precisa de pelo menos 2 provas com link. O agente não pode inventar links nem números.</li>
+          </ul>
+          <p class="small mb-0">O agente evita armas, marcas e personagens licenciados e itens que exigem
+            certificação. Em cozinha e mesa, prefere peças que não encostam no alimento.</p>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">Critérios de venda</h3>
+          <p class="small text-secondary mb-2">Todo produto garimpado passa por estes critérios. Se falhar em um,
+            é descartado, e o motivo aparece no filtro Descartados e em Andamento. Os critérios
+            <span id="crit-demanda"></span> são conferidos quando o agente mede a procura no Brasil; os outros,
+            depois de calcular o custo. Na tela de cada produto, "Por que foi escolhido" mostra o resultado de cada um.</p>
+          <ol id="criterios" class="criterios small mb-0"></ol>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">Buscar</h3>
+          <ul class="small mb-0">
+            <li><b>Categoria em branco</b>: o agente procura no foco do garimpo<span id="guia-foco"></span>.</li>
+            <li><b>Mais de uma categoria</b>: separe com vírgula, até 3. Cada uma vira uma busca separada; no máximo
+              <span id="guia-max"></span> produtos por vez, somando todas.</li>
+            <li>Só nomes de categoria: conteúdo adulto (+18), armas, drogas, frases e links são recusados.</li>
+            <li><b>Já tenho uma ideia</b>: cadastra um produto à mão. Ele fica sem pesquisa até você gerar a ficha.</li>
+          </ul>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">Kits</h3>
+          <p class="small mb-2">Um kit junta <b>2 ou 3 produtos diferentes</b> que o cliente usa juntos, vendidos
+            num anúncio só (ex.: bancada do banheiro: porta-escova, saboneteira e porta-cotonete). Para pedir, ligue
+            "Montar kits" em Buscar; desligado, vêm produtos avulsos, um por anúncio.</p>
+          <ul class="small mb-0">
+            <li>Na aba <a href="#kits">Kits</a>: cada kit com os itens, por que vendem juntos e as contas somadas
+              (tempo, custo, preço de referência e margem).</li>
+            <li>Cada item também aparece sozinho em Produtos, com a etiqueta <span class="etiqueta">kit</span> e a
+              própria ficha. Ele passa sozinho pelos critérios de venda; o kit fecha com pelo menos 2 itens aprovados.</li>
+            <li>As contas do kit aparecem quando os itens aprovados tiverem peso e tempo de impressão.</li>
+          </ul>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">Situação de cada produto</h3>
+          <dl class="row small mb-0">
+            <dt class="col-sm-4">Gerar a ficha</dt><dd class="col-sm-8">Ainda sem PDF. O próximo passo é gerar a ficha.</dd>
+            <dt class="col-sm-4">Gerando a ficha</dt><dd class="col-sm-8">O agente está trabalhando; acompanhe em Andamento.</dd>
+            <dt class="col-sm-4">Esperando a IA grátis</dt><dd class="col-sm-8">A cota do dia acabou; o pedido volta sozinho.</dd>
+            <dt class="col-sm-4">Informar peso e tempo</dt><dd class="col-sm-8">Ficha pronta; falta medir uma unidade impressa.</dd>
+            <dt class="col-sm-4">Comprar a licença</dt><dd class="col-sm-8">A licença do modelo não permite vender: compre a licença comercial antes de anunciar.</dd>
+            <dt class="col-sm-4">Conferir a licença</dt><dd class="col-sm-8">O agente não conseguiu confirmar a licença; leia a página do modelo.</dd>
+            <dt class="col-sm-4">Pronto para anunciar</dt><dd class="col-sm-8">Baixe a ficha e publique.</dd>
+            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Não passou num critério de venda; o motivo aparece no produto. Ainda dá para gerar a ficha.</dd>
+          </dl>
+        </section>
       </section>
     </div>
   </div>
