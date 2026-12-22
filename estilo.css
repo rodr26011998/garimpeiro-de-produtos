@@ -137,12 +137,9 @@ p, li { max-width: 70ch; }
 @keyframes pulsar { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .contador.ativo { animation: none; } }
 
-/* Barra de procura e filtros */
+/* Barra de procura */
 .ferramentas { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
 .ferramentas #busca { flex: 1 1 12rem; max-width: 18rem; }
-.filtro { background: none; border: 0; padding: 0.25rem 0.55rem; color: var(--cascalho); font-size: var(--t-2); border-radius: var(--r-controle); }
-.filtro:hover { color: var(--quartzo); }
-.filtro[aria-pressed="true"] { color: var(--quartzo); background: var(--leito-forte); }
 
 /* Lista: linhas separadas por um fio, sem caixa em volta */
 .lista { list-style: none; padding: 0; margin: 0; }
@@ -262,7 +259,9 @@ pre { background: #0c1010; color: #c4ccca; padding: 0.6rem; max-height: 300px; f
     position: fixed; top: auto; bottom: 0; left: 0; right: 0; border-bottom: 0; border-top: 1px solid var(--veio);
     padding-bottom: env(safe-area-inset-bottom); background: rgba(18, 23, 23, 0.96);
   }
-  .abas a { font-size: var(--t-3); padding: 0.8rem 0.25rem 0.75rem; border-bottom: 0; border-top: 2px solid transparent; }
+  /* D56: seis abas cabem em 320 px; os números ficam nas listas */
+  .abas a { flex: 1 1 auto; font-size: var(--t-2); padding: 0.85rem 0.1rem 0.8rem; border-bottom: 0; border-top: 2px solid transparent; }
+  .abas .contador:not(.ativo) { display: none; }
   .abas a.ativa { border-top-color: var(--gema); }
   #tela-app { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
 }

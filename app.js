@@ -21,9 +21,8 @@ let pedidos = [];
 let kits = []; // D39: kits de 2 ou 3 produtos diferentes
 let selecionado = null; // id do produto aberto (#produto/<id>)
 let kitAberto = null; // id do kit aberto (#kit/<id>)
-let aba = "produtos"; // produtos | buscar | kits | andamento
+let aba = "produtos"; // produtos | descartados | buscar | kits | andamento | guia
 let rotaAnterior = ""; // de onde a pessoa veio (D34): "produtos", "buscar", "andamento" ou "produto/<id>"
-let filtro = "ativos";
 let estado = null;
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
 const detalhes = {}; // id -> { versao, dados }: a justificativa, pedida ao abrir o produto (D33)
@@ -134,11 +133,8 @@ function forcaEl(f) {
   return caixa;
 }
 
-const FILTROS = {
-  ativos: ["Em aberto", (p) => !descartado(p)],
-  descartados: ["Descartados", descartado],
-  todos: ["Todos", () => true],
-};
+// D56: os descartados têm aba própria; a lista de Produtos fica só com os em aberto.
+const abertos = () => produtos.filter((p) => !descartado(p));
 
 // --- telas ------------------------------------------------------------------
 function mostrar(logado) {
@@ -149,18 +145,20 @@ function mostrar(logado) {
   if (logado) { irPara(); ciclo(); }
 }
 
-// Lê o endereço (#produtos, #kits, #buscar, #andamento, #guia, #produto/<id>, #kit/<id>) e mostra a tela certa.
+// Lê o endereço (#produtos, #descartados, #kits, #buscar, #andamento, #guia, #produto/<id>, #kit/<id>) e mostra a tela certa.
 function irPara() {
   const [tela, id] = (location.hash.slice(1) || "produtos").split("/");
   selecionado = tela === "produto" && id ? id : null;
   kitAberto = tela === "kit" && id ? id : null;
-  aba = kitAberto ? "kits" : ["buscar", "kits", "andamento", "guia"].includes(tela) ? tela : "produtos";
+  const p = selecionado && produtos.find((x) => x.id === selecionado);
+  aba = kitAberto ? "kits" : p && descartado(p) ? "descartados"
+    : ["descartados", "buscar", "kits", "andamento", "guia"].includes(tela) ? tela : "produtos";
   document.querySelectorAll(".abas a").forEach((a) => {
     const atual = a.dataset.aba === aba;
     a.classList.toggle("ativa", atual);
     if (atual) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  $("tela-produtos").hidden = aba !== "produtos" || Boolean(selecionado);
+  $("tela-produtos").hidden = !["produtos", "descartados"].includes(aba) || Boolean(selecionado);
   $("tela-kits").hidden = aba !== "kits" || Boolean(kitAberto);
   $("tela-buscar").hidden = aba !== "buscar";
   $("tela-andamento").hidden = aba !== "andamento";
@@ -244,33 +242,22 @@ function desenharBloqueio() {
   for (const campo of $("form-garimpo").querySelectorAll("input, button")) campo.disabled = Boolean(motivoGarimpo);
 }
 
-function desenharFiltros() {
-  const caixa = $("filtros");
-  caixa.replaceChildren();
-  for (const [chave, [rotulo, regra]] of Object.entries(FILTROS)) {
-    if (chave === "descartados" && !produtos.some(regra) && filtro !== chave) continue;
-    const b = el("button", rotulo, "filtro");
-    b.type = "button";
-    b.setAttribute("aria-pressed", String(chave === filtro));
-    b.onclick = () => { filtro = chave; desenharProdutos(); desenharOnde(); };
-    caixa.append(b);
-  }
-}
-
-function listaFiltrada() {
+function listaFiltrada(dosDescartados = aba === "descartados") {
   const termo = $("busca").value.trim().toLowerCase();
-  return produtos.filter(FILTROS[filtro][1]).filter((p) =>
+  return produtos.filter((p) => descartado(p) === dosDescartados).filter((p) =>
     !termo || p.produto.toLowerCase().includes(termo) || p.codigo.startsWith(termo));
 }
 
 function desenharProdutos() {
-  desenharFiltros();
-  $("n-produtos").textContent = produtos.filter(FILTROS.ativos[1]).length || "";
+  $("n-produtos").textContent = abertos().length || "";
+  $("n-descartados").textContent = produtos.length - abertos().length || "";
   const ul = $("produtos");
   ul.replaceChildren();
   const lista = listaFiltrada();
   if (!lista.length) {
-    ul.append(el("li", produtos.length ? "Nada aqui." : "Nenhum produto ainda. Comece em Buscar.", "vazio"));
+    const vazio = $("busca").value ? "Nada encontrado." : aba === "descartados" ? "Nenhum descartado."
+      : "Nenhum produto em aberto. Comece em Buscar.";
+    ul.append(el("li", vazio, "vazio"));
   }
   for (const p of lista) {
     const li = el("li");
@@ -322,12 +309,16 @@ function desenharPainel() {
   $("pn-licenca").hidden = !p.tem_pdf || p.venda !== "proibida";
   $("pn-descartado").hidden = true; // a faixa do alto já diz (D34)
   $("pn-descartado").textContent = descartado(p)
-    ? `Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Ainda dá para gerar a ficha.`
+    ? `Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Ainda dá para seguir com a análise.`
     : "";
 
   // Próximo passo: um bloco só
   $("pn-gerando").hidden = !p.pedido_ativo;
   $("pn-gerar").hidden = p.pedido_ativo || p.tem_pdf;
+  $("pn-gerar-titulo").textContent = descartado(p)
+    ? "Quer este mesmo assim?"
+    : "Próximo passo: gerar a ficha";
+  $("bt-gerar").textContent = descartado(p) ? "Seguir com a análise" : "Gerar ficha";
   $("pn-medir").hidden = p.pedido_ativo || !p.tem_pdf;
   $("pn-pronto").hidden = p.pedido_ativo || !p.tem_pdf || !p.medido;
   // Já medido: o formulário fica dobrado em "Corrigir peso e tempo".
@@ -843,7 +834,7 @@ function frasePedido(ped) {
   if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
   return `Rodando: ${tituloPedido(ped)}. Agora: ${etapaAtual(ped)}, começou ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
-const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", kits: "Kits", andamento: "Andamento", guia: "Guia" };
+const ROTULO_ROTA = { produtos: "Produtos", descartados: "Descartados", buscar: "Buscar", kits: "Kits", andamento: "Andamento", guia: "Guia" };
 function rotuloRota(rota) {
   const [tela, id] = rota.split("/");
   if (tela === "produto") return produtos.find((x) => x.id === id)?.produto || "o produto";
@@ -876,13 +867,14 @@ function desenharOnde() {
 
   if (p) {
     // De onde veio: a tela anterior; sem ela (link direto), a lista.
-    const lista = listaFiltrada();
+    const lista = listaFiltrada(descartado(p));
     const i = lista.findIndex((x) => x.id === p.id);
-    trilha = [["Produtos", "#produtos"], [p.produto]];
+    const [nomeLista, hashLista] = descartado(p) ? ["Descartados", "#descartados"] : ["Produtos", "#produtos"];
+    trilha = [[nomeLista, hashLista], [p.produto]];
     const ped = rodando.find((x) => x.produto_id === p.id);
     const [rotulo, classe] = situacao(p);
     if (ped) agora = [frasePedido(ped), ped.status === "aguardando" ? "atencao" : "acao"];
-    else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Ainda dá para gerar a ficha.`, "parado"];
+    else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Dá para seguir com a análise (força de venda e modelo 3D).`, "parado"];
     else if (!p.tem_pdf) agora = ["Ainda sem ficha. Próximo passo: gerar a ficha (5 a 15 min).", classe];
     else if (p.venda === "proibida") agora = ["Ficha pronta, mas a licença não permite vender: compre a licença antes de anunciar.", classe];
     else if (!p.medido) agora = ["Ficha pronta. Próximo passo: informar o peso e o tempo reais de uma unidade.", classe];
@@ -892,7 +884,7 @@ function desenharOnde() {
     for (const k of p.kits || []) ir.push(linkIr(`Kit: ${curto(k.nome)}`, `#kit/${k.id}`));
     if (i > 0) ir.push(linkIr(`Anterior: ${curto(lista[i - 1].produto)}`, `#produto/${lista[i - 1].id}`));
     if (i >= 0 && i < lista.length - 1) ir.push(linkIr(`Próximo: ${curto(lista[i + 1].produto)}`, `#produto/${lista[i + 1].id}`));
-    ir.push(linkIr("Lista de produtos", "#produtos"));
+    ir.push(linkIr(descartado(p) ? "Lista de descartados" : "Lista de produtos", hashLista));
   } else if (kitAberto) {
     const k = kits.find((x) => x.id === kitAberto);
     trilha = [["Kits", "#kits"], [k ? k.nome : "Kit"]];
@@ -925,20 +917,28 @@ function desenharOnde() {
     ir.push(linkIr("Montar mais kits", "#buscar"));
     ir.push(linkIr(rodando.length ? `Andamento (${rodando.length} rodando)` : "Andamento", "#andamento"));
     ir.push(linkIr("Produtos", "#produtos"));
+  } else if (aba === "descartados") {
+    trilha = [["Descartados"]];
+    const k = produtos.length - abertos().length;
+    agora = k
+      ? [`${n(k, "produto descartado", "produtos descartados")}: sobras do garimpo ou reprovados nos critérios de venda. Abra um para ver o motivo e, se quiser, seguir com a análise.`, "parado"]
+      : ["Nenhum descartado.", "parado"];
+    ir.push(linkIr(`Produtos (${abertos().length} em aberto)`, "#produtos"));
+    ir.push(linkIr("Buscar", "#buscar"));
   } else if (aba === "produtos") {
     trilha = [["Produtos"]];
-    const abertos = produtos.filter(FILTROS.ativos[1]);
+    const emAberto = abertos();
     if (!produtos.length) {
       agora = ["Nenhum produto ainda. Comece em Buscar.", "parado"];
     } else {
       const grupos = {};
-      for (const x of abertos) { const r = situacao(x)[0]; grupos[r] = (grupos[r] || 0) + 1; }
+      for (const x of emAberto) { const r = situacao(x)[0]; grupos[r] = (grupos[r] || 0) + 1; }
       const partes = Object.entries(FRASE_SITUACAO).filter(([r]) => grupos[r])
         .map(([r, [um, varios]]) => `${grupos[r]} ${grupos[r] === 1 ? um : varios}`);
       const mostrando = listaFiltrada().length;
-      agora = [`${n(abertos.length, "produto em aberto", "produtos em aberto")}${partes.length ? ": " + partes.join(", ") : ""}.`
-        + (filtro !== "ativos" || $("busca").value ? ` Mostrando ${mostrando}.` : ""),
-      grupos["Pronto para anunciar"] ? "ok" : abertos.length ? "acao" : "parado"];
+      agora = [`${n(emAberto.length, "produto em aberto", "produtos em aberto")}${partes.length ? ": " + partes.join(", ") : ""}.`
+        + ($("busca").value ? ` Mostrando ${mostrando}.` : ""),
+      grupos["Pronto para anunciar"] ? "ok" : emAberto.length ? "acao" : "parado"];
     }
     ir.push(linkIr(produtos.length ? "Buscar mais produtos" : "Buscar produtos", "#buscar"));
     ir.push(linkIr(rodando.length ? `Andamento (${rodando.length} rodando)` : "Andamento", "#andamento"));
@@ -954,7 +954,7 @@ function desenharOnde() {
     else agora = ["Nada rodando: o garimpo começa assim que você pedir.", "parado"];
     if (rodando.length) ir.push(linkIr(`Andamento (${rodando.length} rodando)`, "#andamento"));
     else ir.push(linkIr("Andamento", "#andamento"));
-    ir.push(linkIr(`Produtos (${produtos.filter(FILTROS.ativos[1]).length} em aberto)`, "#produtos"));
+    ir.push(linkIr(`Produtos (${abertos().length} em aberto)`, "#produtos"));
   } else if (aba === "guia") {
     trilha = [["Guia"]];
     agora = ["Como o Garimpeiro funciona, de onde vêm os produtos e como o agente escolhe.", "parado"];

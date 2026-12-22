@@ -48,6 +48,7 @@
 
       <nav class="abas mb-3" aria-label="Seções">
         <a href="#produtos" data-aba="produtos">Produtos <span id="n-produtos" class="contador"></span></a>
+        <a href="#descartados" data-aba="descartados">Descartados <span id="n-descartados" class="contador"></span></a>
         <a href="#buscar" data-aba="buscar">Buscar</a>
         <a href="#kits" data-aba="kits">Kits <span id="n-kits" class="contador"></span></a>
         <a href="#andamento" data-aba="andamento">Andamento <span id="n-andamento" class="contador ativo" hidden></span></a>
@@ -62,11 +63,10 @@
         <nav id="onde-ir" class="onde-ir" aria-label="Para onde ir"></nav>
       </div>
 
-      <!-- Produtos: a lista -->
+      <!-- Produtos e Descartados (D56): a mesma lista, filtrada pela aba -->
       <section id="tela-produtos">
         <div class="ferramentas">
           <input id="busca" class="form-control form-control-sm" type="search" placeholder="Procurar por nome ou código" aria-label="Procurar produto">
-          <div id="filtros" class="d-flex gap-1" role="group" aria-label="Filtrar produtos"></div>
         </div>
         <ul id="produtos" class="lista"></ul>
       </section>
@@ -122,7 +122,7 @@
         </div>
 
         <div id="pn-gerar" class="proximo" hidden>
-          <b>Próximo passo: gerar a ficha</b>
+          <b id="pn-gerar-titulo">Próximo passo: gerar a ficha</b>
           <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha</button>
           <div id="aviso-gerar" class="form-text" hidden></div>
         </div>
@@ -261,7 +261,7 @@
         <section class="explica mt-3">
           <h3 class="h6">Critérios de venda</h3>
           <p class="small text-secondary mb-2">Todo produto garimpado passa por estes critérios. Se falhar em um,
-            é descartado, e o motivo aparece no filtro Descartados e em Andamento. Os critérios
+            é descartado, e o motivo aparece na aba Descartados e em Andamento. Os critérios
             <span id="crit-demanda"></span> são conferidos quando o agente mede a procura no Brasil; os outros,
             depois de calcular o custo. Na tela de cada produto, "Por que foi escolhido" mostra o resultado de cada um.</p>
           <ol id="criterios" class="criterios small mb-0"></ol>
@@ -307,7 +307,7 @@
             <dt class="col-sm-4">Comprar a licença</dt><dd class="col-sm-8">A licença do modelo não permite vender: compre a licença comercial antes de anunciar.</dd>
             <dt class="col-sm-4">Conferir a licença</dt><dd class="col-sm-8">O agente não conseguiu confirmar a licença; leia a página do modelo.</dd>
             <dt class="col-sm-4">Pronto para anunciar</dt><dd class="col-sm-8">Baixe a ficha e publique.</dd>
-            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Não passou num critério de venda; o motivo aparece no produto. Ainda dá para gerar a ficha.</dd>
+            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Fica na aba Descartados: não passou num critério de venda, ou sobrou do garimpo (o agente analisou só os de nota maior). O motivo aparece no produto, com o botão "Seguir com a análise" para medir a força de venda e procurar o modelo 3D mesmo assim.</dd>
           </dl>
         </section>
       </section>
