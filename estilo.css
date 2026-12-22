@@ -166,3 +166,13 @@ pre { background: #111315; color: #c9d1d9; padding: 0.5rem; max-height: 300px; f
 .onde-ir a { text-decoration: none; }
 .onde-ir a:hover { text-decoration: underline; }
 .onde-ir:empty { display: none; }
+
+/* D36: força de venda, um número só (fraca, média, forte) */
+.forca { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; margin-left: auto; }
+.forca b { font-size: 1rem; }
+.forca small { font-size: 0.68rem; color: var(--bs-secondary-color); }
+.forca.forte b { color: var(--verde); }
+.forca.media b { color: var(--bs-body-color); }
+.forca.fraca b { color: var(--alerta); }
+.forca.sem b { color: var(--bs-secondary-color); font-weight: 400; }
+.linha-produto .forca + .seta { margin-left: 0; }

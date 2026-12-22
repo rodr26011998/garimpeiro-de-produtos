@@ -122,6 +122,14 @@ function situacao(p) {
   return ["Pronto para anunciar", "ok"];
 }
 const estadoEl = ([texto, classe], tag = "div") => el(tag, texto, `estado ${classe}`);
+// Força de venda (D36): um número só, de 0% a 100%, com a faixa. Sem medição, nada.
+const forcaTexto = (f) => (f ? `Força de venda ${f.pct}% (${f.faixa})` : "Força de venda: ainda não medida");
+function forcaEl(f) {
+  const caixa = el("span", null, `forca ${f ? f.faixa.replace("é", "e") : "sem"}`);
+  caixa.title = "De 0% a 100%: o quanto o produto já vende no Brasil (vendidos, avaliações, época do ano).";
+  caixa.append(el("b", f ? `${f.pct}%` : "—"), el("small", "força de venda"));
+  return caixa;
+}
 
 const FILTROS = {
   ativos: ["Em aberto", (p) => !descartado(p)],
@@ -262,7 +270,7 @@ function desenharProdutos() {
     const nome = el("div", p.produto, "nome");
     if (p.kit) nome.append(" ", el("span", "KIT", "etiqueta"));
     texto.append(nome, estadoEl(situacao(p)));
-    linha.append(mini, texto, el("span", "›", "seta"));
+    linha.append(mini, texto, forcaEl(p.forca_venda), el("span", "›", "seta"));
     linha.tabIndex = 0; // dá para abrir pelo teclado
     linha.setAttribute("role", "link");
     linha.onclick = () => abrirProduto(p.id);
@@ -279,7 +287,7 @@ function desenharPainel() {
   if (!p) return;
   $("pn-titulo").textContent = p.produto;
   if (p.kit) $("pn-titulo").append(" ", el("span", "KIT", "etiqueta"));
-  $("pn-sub").textContent = `código ${p.codigo}`; // o estado já está no alto da tela (D34)
+  $("pn-sub").textContent = `${forcaTexto(p.forca_venda)} · código ${p.codigo}`; // o estado já está no alto (D34)
   $("pn-foto").dataset.foto = p.id;
   mostrarFoto($("pn-foto"), p);
   $("pn-foto-acao").textContent = p.foto ? "trocar foto" : "adicionar foto";
@@ -289,7 +297,7 @@ function desenharPainel() {
   if (url) { $("pn-modelo").href = url; $("pn-modelo").title = p.modelo || "Modelo 3D"; }
 
   $("pn-licenca").hidden = !p.tem_pdf || p.venda !== "proibida";
-  $("pn-descartado").hidden = !descartado(p);
+  $("pn-descartado").hidden = true; // a faixa do alto já diz (D34)
   $("pn-descartado").textContent = descartado(p)
     ? `Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Ainda dá para gerar a ficha.`
     : "";
@@ -317,7 +325,7 @@ function desenharPainel() {
     dados.append(el("dt", rotulo, "col-sm-4"), el("dd", valor, "col-sm-8 mb-1"));
   };
   linha("Por que vende", p.vantagem_3d);
-  linha("Procura no Brasil", p.demanda == null ? null : `${p.demanda}/100, concorrência ${p.concorrencia}`);
+  linha("Concorrência", p.concorrencia ? ({ media: "média" }[p.concorrencia] || p.concorrencia) : null);
   linha("Preço no mercado", p.preco_mediano ? `${reais(p.preco_mediano)} (mediano)` : null);
   linha("Modelo 3D", p.modelo);
   linha("Licença", VENDA[p.venda]);
@@ -484,14 +492,14 @@ function lerEtapas(pedido) {
     else if (radar && (m = l.match(/^Radar: (\d+) nova\(s\), (\d+) atualizada/))) {
       radar.estado = "feito";
       radar.detalhe = `${m[1]} novo(s), ${m[2]} já conhecido(s)`;
-    } else if ((m = l.match(/^\[(\d+)\] (.+?) \(força/))) {
+    } else if ((m = l.match(/^\[(\d+)\] (.+?)(?: \(força \S*\))?$/))) {
       atual = produtos.find((x) => x.nome === m[2]);
       if (atual) atual.etapas = ETAPAS_PRODUTO.map(novaEtapa); // nova tentativa: recomeça
       else { atual = { nome: m[2], etapas: ETAPAS_PRODUTO.map(novaEtapa) }; produtos.push(atual); }
     } else if (!atual) continue;
     else if (l === "Termômetro Brasil...") marcar(0, "rodando");
-    else if ((m = l.match(/^demanda (\d+)\/100, concorrência (\w+)/))) {
-      marcar(0, "feito", `${m[1]}/100`);
+    else if ((m = l.match(/^(?:demanda (\d+)\/100|força de venda (\d+)%[^,]*), concorrência/))) {
+      marcar(0, "feito", `força de venda ${m[1] || m[2]}%`);
     } else if (l === "Caçador de modelos 3D...") marcar(1, "rodando");
     else if ((m = l.match(/^modelo: (.+) \(([\w-]+)\)$/))) {
       if (etapa(0).estado !== "feito") marcar(0, "feito", "já medido antes");
@@ -505,7 +513,7 @@ function lerEtapas(pedido) {
     } else if ((m = l.match(/^descartado: (.+)/))) {
       const i = atual.etapas.findIndex((e) => e.estado === "rodando");
       // procura baixa é decisão do Termômetro, mesmo que ele já tenha terminado
-      const onde = m[1].startsWith("demanda baixa") ? 0
+      const onde = /^(demanda baixa|força de venda fraca)/.test(m[1]) ? 0
         : i >= 0 ? i : atual.etapas.findIndex((e) => e.estado === "aguardando");
       if (onde >= 0) marcar(onde, "descartado", m[1]);
       atual.etapas.forEach((e, j) => { if (j > onde && e.estado === "aguardando") e.estado = "pulado"; });
@@ -710,7 +718,7 @@ function desenharOnde() {
     const ped = rodando.find((x) => x.produto_id === p.id);
     const [rotulo, classe] = situacao(p);
     if (ped) agora = [frasePedido(ped), ped.status === "aguardando" ? "atencao" : "acao"];
-    else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}.`, "parado"];
+    else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Ainda dá para gerar a ficha.`, "parado"];
     else if (!p.tem_pdf) agora = ["Ainda sem ficha. Próximo passo: gerar a ficha (5 a 15 min).", classe];
     else if (p.venda === "proibida") agora = ["Ficha pronta, mas a licença não permite vender: compre a licença antes de anunciar.", classe];
     else if (!p.medido) agora = ["Ficha pronta. Próximo passo: informar o peso e o tempo reais de uma unidade.", classe];
