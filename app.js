@@ -233,12 +233,15 @@ function desenharBloqueio() {
   const ia = estado.ia || {};
   const motivo = estado.bloqueio_geracao
     || (ia.limite_atingido ? `Parado até ${dataHora(ia.parado_ate)}.` : "");
-  for (const id of ["aviso-gerar", "aviso-garimpo"]) {
-    $(id).textContent = motivo;
-    $(id).hidden = !motivo;
-  }
+  // D54: um garimpo por vez; a API também recusa, isto só evita o clique à toa.
+  const garimpando = pedidos.some((p) => p.tipo === "garimpo" && ativoPed(p));
+  const motivoGarimpo = motivo || (garimpando ? "Já há um garimpo rodando ou na fila. Espere terminar para pedir outro." : "");
+  $("aviso-gerar").textContent = motivo;
+  $("aviso-gerar").hidden = !motivo;
+  $("aviso-garimpo").textContent = motivoGarimpo;
+  $("aviso-garimpo").hidden = !motivoGarimpo;
   $("bt-gerar").disabled = Boolean(motivo);
-  for (const campo of $("form-garimpo").querySelectorAll("input, button")) campo.disabled = Boolean(motivo);
+  for (const campo of $("form-garimpo").querySelectorAll("input, button")) campo.disabled = Boolean(motivoGarimpo);
 }
 
 function desenharFiltros() {
@@ -934,7 +937,10 @@ function desenharOnde() {
     const ia = estado.ia || {};
     const motivo = estado.bloqueio_geracao || (ia.limite_atingido ? `a IA grátis parou; volta ${dataHora(ia.parado_ate)}` : "");
     if (motivo) agora = [`Garimpar está parado: ${motivo}.`, "atencao"];
-    else if (atual) agora = [`${frasePedido(atual)} Um pedido novo entra na fila.`, atual.status === "aguardando" ? "atencao" : "acao"];
+    else if (atual) {
+      const espera = rodando.some((x) => x.tipo === "garimpo") ? "Outro garimpo só depois que este terminar." : "Um pedido novo entra na fila.";
+      agora = [`${frasePedido(atual)} ${espera}`, atual.status === "aguardando" ? "atencao" : "acao"];
+    }
     else agora = ["Nada rodando: o garimpo começa assim que você pedir.", "parado"];
     if (rodando.length) ir.push(linkIr(`Andamento (${rodando.length} rodando)`, "#andamento"));
     else ir.push(linkIr("Andamento", "#andamento"));
