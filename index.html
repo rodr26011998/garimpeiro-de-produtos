@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- D27: só roda o app.js daqui, e só conversa com a API (Render, túnel ou teste local). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' blob: data:; connect-src 'self' https://*.onrender.com https://*.trycloudflare.com http://127.0.0.1:8000 http://localhost:8000; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <!-- D27: só roda o app.js daqui, e só conversa com a API (Render, túnel ou teste local).
+       D43: sem estilo inline ('unsafe-inline' saiu); as fontes ficam junto da página. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://*.onrender.com https://*.trycloudflare.com http://127.0.0.1:8000 http://localhost:8000; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="theme-color" content="#121717">
   <title>Garimpeiro</title>
   <link rel="icon" type="image/svg+xml" href="icone.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
@@ -14,19 +16,20 @@
 <body>
   <!-- D32: menos texto e menos enfeite. Cada tela tem uma ação principal; o resto fica
        recolhido. Ver docs/web.md, "Princípios da página". -->
-  <div class="container py-3 py-sm-4" style="max-width: 760px">
+  <div class="container pagina py-3 py-sm-4">
 
     <header class="topo" id="topo" hidden>
       <span class="marca"><img src="icone.svg" alt="" width="32" height="32"> Garimpeiro</span>
-      <span class="small text-secondary"><span id="nome"></span> · <button id="sair" class="btn btn-link btn-sm p-0 align-baseline">sair</button></span>
+      <span class="quem"><span id="nome"></span>, <button id="sair" class="btn btn-link btn-sm p-0 align-baseline">sair</button></span>
     </header>
 
     <div id="mensagem" class="alert py-2" role="status" hidden></div>
 
     <!-- Entrar -->
     <section id="tela-login" class="entrar">
-      <img src="icone.svg" alt="" width="96" height="96">
+      <img class="brasao" src="icone.svg" alt="" width="104" height="104">
       <h1 class="marca-grande">Garimpeiro</h1>
+      <p class="lema">Produtos que já vendem, prontos para imprimir.</p>
       <form id="form-login">
         <div class="mb-2" id="campo-servidor" hidden><label class="form-label small" for="api">Servidor</label>
           <input id="api" class="form-control" type="url" placeholder="https://....trycloudflare.com"></div>
@@ -60,8 +63,8 @@
 
       <!-- Produtos: a lista -->
       <section id="tela-produtos">
-        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-          <input id="busca" class="form-control form-control-sm flex-grow-1" type="search" placeholder="Procurar" style="max-width: 280px" aria-label="Procurar produto">
+        <div class="ferramentas">
+          <input id="busca" class="form-control form-control-sm" type="search" placeholder="Procurar por nome ou código" aria-label="Procurar produto">
           <div id="filtros" class="d-flex gap-1" role="group" aria-label="Filtrar produtos"></div>
         </div>
         <ul id="produtos" class="lista"></ul>
@@ -99,7 +102,7 @@
             <span id="pn-foto-acao">trocar foto</span>
             <input id="pn-arquivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           </label>
-          <div class="flex-grow-1" style="min-width: 0">
+          <div class="corpo">
             <h2 id="pn-titulo" class="h4 mb-1"></h2>
             <div id="pn-sub" class="small text-secondary mb-1"></div>
             <div id="pn-kit" class="small mb-3"></div>
@@ -160,7 +163,7 @@
       <!-- Buscar -->
       <section id="tela-buscar" hidden>
         <p class="small text-secondary mb-3">O agente acha o que já vende no Brasil e traz com ficha. Leva de 10 a 30 min por produto.</p>
-        <form id="form-garimpo" style="max-width: 460px">
+        <form id="form-garimpo" class="form-estreito">
           <div class="mb-3"><label class="form-label" for="g-categoria">Categoria <span class="text-secondary small">(opcional)</span></label>
             <input id="g-categoria" class="form-control" maxlength="150" placeholder="banheiro, pet, jardim" autocomplete="off" aria-describedby="g-categoria-ajuda g-previa">
             <div id="g-categoria-ajuda" class="form-text">Em branco: cozinha, mesa, escritório e TI. Para mais de uma,
@@ -169,7 +172,7 @@
             <div id="g-previa" class="form-text" aria-live="polite"></div></div>
           <div class="d-flex align-items-end gap-3 mb-3">
             <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos</label>
-              <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="width: 6rem"></div>
+              <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="1" required></div>
             <div class="form-check form-switch mb-2">
               <input id="g-kits" class="form-check-input" type="checkbox" role="switch">
               <label class="form-check-label" for="g-kits">Montar kits</label>
@@ -188,7 +191,7 @@
           <ol class="small mb-0">
             <li><b>Na aba <a href="#kits">Kits</a></b>: cada kit com os itens, por que vendem juntos e as contas
               somadas (tempo, custo, preço de referência e margem).</li>
-            <li><b>Cada item</b> também aparece sozinho na lista, com a etiqueta <span class="etiqueta">KIT</span>
+            <li><b>Cada item</b> também aparece sozinho na lista, com a etiqueta <span class="etiqueta">kit</span>
               e a própria ficha: ele precisa passar nos critérios abaixo por conta própria.</li>
           </ol>
         </section>
@@ -204,7 +207,7 @@
 
         <details class="mais mt-4">
           <summary>Já tenho uma ideia</summary>
-          <form id="form-produto" class="mt-2" style="max-width: 460px">
+          <form id="form-produto" class="mt-2 form-estreito">
             <div class="mb-2"><label class="form-label small" for="p-nome">Nome</label>
               <input id="p-nome" class="form-control" placeholder="Gancho de fone para baixo da mesa" required minlength="3"></div>
             <div class="mb-2"><label class="form-label small" for="p-descricao">Para que serve</label>
@@ -221,7 +224,7 @@
       <section id="tela-andamento" hidden>
         <div id="pedidos-ativos"></div>
         <div id="bloco-anteriores" hidden>
-          <h2 class="h6 text-secondary mt-4 mb-2">Anteriores</h2>
+          <h2 class="h6 mt-4 mb-2">Anteriores</h2>
           <ul id="pedidos" class="lista lista-pedidos"></ul>
         </div>
         <p id="sem-pedidos" class="text-secondary small" hidden>Nenhum pedido ainda.</p>

@@ -275,10 +275,9 @@ function desenharProdutos() {
     mini.dataset.foto = p.id;
     mostrarFoto(mini, p);
     const texto = el("div");
-    texto.style.minWidth = "0";
     const nome = el("div", p.produto, "nome");
     if (p.kits?.length) {
-      const tag = el("span", "KIT", "etiqueta");
+      const tag = el("span", "kit", "etiqueta");
       tag.title = "Faz parte de: " + p.kits.map((k) => k.nome).join(", ");
       nome.append(" ", tag);
     }
@@ -299,7 +298,7 @@ function desenharPainel() {
   if (selecionado && produtos.length && !p) { location.hash = "#produtos"; return; } // apagado
   if (!p) return;
   $("pn-titulo").textContent = p.produto;
-  $("pn-sub").textContent = `${forcaTexto(p.forca_venda)} · código ${p.codigo}`; // o estado já está no alto (D34)
+  $("pn-sub").textContent = `${forcaTexto(p.forca_venda)}. Código ${p.codigo}.`; // o estado já está no alto (D34)
   const noKit = $("pn-kit");
   noKit.replaceChildren();
   if (p.kits?.length) {
@@ -369,7 +368,6 @@ function desenharListaKits() {
     const li = el("li");
     const linha = el("div", null, "linha-produto");
     const texto = el("div");
-    texto.style.minWidth = "0";
     texto.append(
       el("div", k.nome, "nome"),
       el("div", k.itens.map((i) => i.produto).join(" + "), "small text-secondary text-truncate"),
@@ -394,7 +392,7 @@ function desenharKit() {
   if (kitAberto && estado && !k) { location.hash = "#kits"; return; } // apagado
   if (!k) return;
   $("kt-titulo").textContent = k.nome;
-  $("kt-sub").textContent = n(k.itens.length, "produto", "produtos diferentes") + (k.categoria ? ` · ${k.categoria}` : "");
+  $("kt-sub").textContent = n(k.itens.length, "produto", "produtos diferentes") + (k.categoria ? `, categoria ${k.categoria}` : "");
   $("kt-porque").replaceChildren();
   if (k.por_que_juntos) $("kt-porque").append(el("b", "Por que vendem juntos: "), k.por_que_juntos);
   $("kt-porque").hidden = !k.por_que_juntos;
@@ -488,8 +486,8 @@ function preencherPorque(j) {
     const ul = el("ul", null, "provas mb-0");
     for (const a of j.anuncios) {
       const li = el("li");
-      li.append(link(a.titulo, a.url), ` · ${reais(a.preco)}`);
-      if (a.vendidos) li.append(` · ${a.vendidos}`);
+      li.append(link(a.titulo, a.url), `, ${reais(a.preco)}`);
+      if (a.vendidos) li.append(`, ${a.vendidos}`);
       ul.append(li);
     }
     corpo.append(ul);
@@ -526,7 +524,7 @@ function desenharCriterios() {
   ol.replaceChildren();
   for (const c of lista) {
     const li = el("li");
-    li.append(el("b", c.criterio), ` — ${c.regra}.`, el("span", c.porque, "porque"));
+    li.append(el("b", `${c.criterio}: `), `${c.regra}.`, el("span", c.porque, "porque"));
     ol.append(li);
   }
   const n = lista.findIndex((c) => c.criterio === "Margem");
@@ -561,7 +559,7 @@ function desenharPrevia() {
   const total = qtd * cats.length;
   previa.append(`${cats.length} buscas separadas: `);
   cats.forEach((c, i) => { if (i) previa.append(" "); previa.append(el("span", c, "etiqueta")); });
-  previa.append(` · ${n(qtd, unidade[0], unidade[1])} em cada (${total} no total).`);
+  previa.append(`. ${n(qtd, unidade[0], unidade[1])} em cada, ${total} no total.`);
   if (total > max) {
     previa.append(` O máximo é ${max} por vez: diminua a quantidade ou as categorias.`);
     previa.classList.add("text-warning-emphasis");
@@ -643,7 +641,7 @@ function lerEtapas(pedido) {
       if (etapa(0).estado !== "feito") marcar(0, "feito", "já medido antes");
       marcar(1, "feito", m[1]);
       marcar(2, "feito");
-    } else if (l.startsWith("ATENÇÃO: o modelo exige licença")) etapa(1).detalhe += " · precisa comprar a licença";
+    } else if (l.startsWith("ATENÇÃO: o modelo exige licença")) etapa(1).detalhe += "; precisa comprar a licença";
     else if (l === "Anúncio...") { marcar(2, "feito"); marcar(3, "rodando"); }
     else if (l.startsWith("concluído:")) {
       atual.etapas.forEach((e, i) => { if (i < 4 && e.estado !== "feito") e.estado = "feito"; });
@@ -696,7 +694,7 @@ function listaEtapas(etapas) {
     const li = el("li");
     li.title = e.ajuda;
     li.append(el("span", ICONE[e.estado], `icone ${COR[e.estado]}`), el("span", e.nome, e.estado === "rodando" ? "fw-semibold" : ""));
-    if (e.detalhe) li.append(el("span", " — " + e.detalhe, e.estado === "descartado" || e.estado === "erro" ? "text-danger" : "text-secondary"));
+    if (e.detalhe) li.append(el("span", ": " + e.detalhe, e.estado === "descartado" || e.estado === "erro" ? "text-danger" : "text-secondary"));
     ol.append(li);
   }
   return ol;
@@ -748,10 +746,10 @@ function topoPedido(p) {
   linha.append(el("span", tituloPedido(p), "fw-medium text-break"), estadoEl(st, "span"));
   topo.append(linha);
   const quando = new Date(p.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-  let extra = `${quando} · ${p.usuario}`;
-  if (n) extra += ` · ${n} descartado(s) pelos critérios de venda`;
-  else if (p.status === "erro" || p.status === "interrompido") extra += ` · ${motivoCurto(p)}`;
-  else if (p.status === "aguardando") extra += ` · ${p.motivo || "IA indisponível"}; tenta de novo às ${hora(p.tentar_em)}`;
+  let extra = `${quando}, por ${p.usuario}`;
+  if (n) extra += `. ${n} descartado(s) pelos critérios de venda`;
+  else if (p.status === "erro" || p.status === "interrompido") extra += `. ${motivoCurto(p)}`;
+  else if (p.status === "aguardando") extra += `. ${p.motivo || "IA indisponível"}; tenta de novo às ${hora(p.tentar_em)}`;
   topo.append(el("div", extra, "small text-secondary"));
   return topo;
 }
@@ -817,7 +815,7 @@ function frasePedido(ped) {
       + `tento de novo sozinho às ${hora(ped.tentar_em)} (nova tentativa ${ped.tentativas} de 6). O que já foi feito está salvo.`;
   }
   if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
-  return `Rodando: ${tituloPedido(ped)} · ${etapaAtual(ped)} · ${desde(ped.iniciado_em || ped.criado_em)}.`;
+  return `Rodando: ${tituloPedido(ped)}. Agora: ${etapaAtual(ped)}, começou ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
 const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", kits: "Kits", andamento: "Andamento" };
 function rotuloRota(rota) {
@@ -866,8 +864,8 @@ function desenharOnde() {
     else agora = ["Pronto para anunciar: baixe a ficha e publique.", classe];
     if (ped) ir.push(linkIr("Andamento deste pedido", "#andamento"));
     for (const k of p.kits || []) ir.push(linkIr(`Kit: ${curto(k.nome)}`, `#kit/${k.id}`));
-    if (i > 0) ir.push(linkIr(`← Anterior: ${curto(lista[i - 1].produto)}`, `#produto/${lista[i - 1].id}`));
-    if (i >= 0 && i < lista.length - 1) ir.push(linkIr(`Próximo: ${curto(lista[i + 1].produto)} →`, `#produto/${lista[i + 1].id}`));
+    if (i > 0) ir.push(linkIr(`Anterior: ${curto(lista[i - 1].produto)}`, `#produto/${lista[i - 1].id}`));
+    if (i >= 0 && i < lista.length - 1) ir.push(linkIr(`Próximo: ${curto(lista[i + 1].produto)}`, `#produto/${lista[i + 1].id}`));
     ir.push(linkIr("Lista de produtos", "#produtos"));
   } else if (kitAberto) {
     const k = kits.find((x) => x.id === kitAberto);
@@ -957,7 +955,7 @@ function desenharOnde() {
   const veio = rotaAnterior && rotaAnterior !== rota ? rotaAnterior : p ? "produtos" : "";
   $("onde-voltar").hidden = !veio;
   if (veio) {
-    $("onde-voltar").textContent = `← Voltar para ${rotuloRota(veio)}`;
+    $("onde-voltar").textContent = `Voltar para ${rotuloRota(veio)}`;
     $("onde-voltar").href = `#${veio}`;
   }
   // Onde está
