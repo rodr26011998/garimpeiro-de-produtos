@@ -202,10 +202,10 @@ async function atualizar() {
     pedidos = ped;
     kits = ks;
     $("nome").textContent = e.nome;
-    $("g-qtd").max = e.max_produtos_garimpo;
     desenharLimite();
     desenharBloqueio();
     desenharGuia();
+    desenharPrevia(); // o máximo do campo depende do estado (D54)
     desenharProdutos();
     desenharPainel();
     desenharListaKits();
@@ -535,6 +535,7 @@ function desenharGuia() {
   }
   $("guia-foco").textContent = estado.foco ? ` (${estado.foco})` : "";
   $("guia-max").textContent = estado.max_produtos_garimpo || 3;
+  $("guia-max-kits").textContent = estado.max_kits_garimpo || 3;
   desenharCriterios();
 }
 function desenharCriterios() {
@@ -564,8 +565,11 @@ function categoriasDigitadas() {
 function desenharPrevia() {
   const cats = categoriasDigitadas();
   const qtd = Number($("g-qtd").value) || 1;
-  const max = estado?.max_produtos_garimpo || 3;
-  const unidade = $("g-kits").checked ? ["kit", "kits"] : ["produto", "produtos"];
+  const kits = $("g-kits").checked;
+  // D54: até 10 produtos ou até 3 kits por garimpo (a API confere de novo)
+  const max = (kits ? estado?.max_kits_garimpo : estado?.max_produtos_garimpo) || 3;
+  const unidade = kits ? ["kit", "kits"] : ["produto", "produtos"];
+  $("g-qtd").max = Math.max(1, Math.floor(max / Math.max(1, cats.length)));
   const previa = $("g-previa");
   previa.replaceChildren();
   previa.className = "form-text";
@@ -574,7 +578,13 @@ function desenharPrevia() {
     previa.classList.add("text-warning-emphasis");
     return;
   }
-  if (cats.length < 2) return;
+  if (cats.length < 2) {
+    if (qtd > max) {
+      previa.textContent = `O máximo é ${n(max, unidade[0], unidade[1])} por vez.`;
+      previa.classList.add("text-warning-emphasis");
+    }
+    return;
+  }
   const total = qtd * cats.length;
   previa.append(`${cats.length} buscas separadas: `);
   cats.forEach((c, i) => { if (i) previa.append(" "); previa.append(el("span", c, "etiqueta")); });
