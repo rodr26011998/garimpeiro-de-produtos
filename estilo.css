@@ -126,3 +126,23 @@ pre { background: #111315; color: #c9d1d9; padding: 0.5rem; max-height: 300px; f
   .proximo .btn, #form-garimpo > .btn { width: 100%; }
   .abas a { font-size: 0.95rem; }
 }
+
+/* D33: explicações (kits, critérios, por que foi escolhido) */
+.explica { background: var(--superficie); border-radius: 0.5rem; padding: 0.9rem 1rem; }
+.explica h3, .explica h4 { margin-bottom: 0.5rem; }
+.explica h4 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bs-secondary-color); margin-top: 0.9rem; }
+.explica ol, .explica ul { padding-left: 1.2rem; }
+.explica li { margin-bottom: 0.35rem; }
+.criterios .porque { color: var(--bs-secondary-color); display: block; }
+.etiqueta {
+  display: inline-block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; line-height: 1;
+  padding: 0.2rem 0.35rem; border-radius: 0.25rem; border: 1px solid var(--cobre); color: var(--cobre); vertical-align: 0.1rem;
+}
+.checagem { list-style: none; padding-left: 0 !important; }
+.checagem li { display: flex; gap: 0.5rem; }
+.checagem .sinal { flex: none; width: 1.1rem; text-align: center; font-weight: 700; }
+.checagem .ok .sinal { color: var(--verde); }
+.checagem .falha .sinal { color: #e05d5d; }
+.checagem .pendente .sinal { color: var(--bs-secondary-color); }
+.checagem .regra { color: var(--bs-secondary-color); display: block; }
+.provas a { word-break: break-word; }

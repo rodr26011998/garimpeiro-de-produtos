@@ -23,6 +23,7 @@ let aba = "produtos"; // produtos | buscar | andamento
 let filtro = "ativos";
 let estado = null;
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
+const detalhes = {}; // id -> { versao, dados }: a justificativa, pedida ao abrir o produto (D33)
 
 // Estado de um pedido: [texto, classe do ponto colorido]
 const STATUS_PEDIDO = {
@@ -116,6 +117,7 @@ const estadoEl = ([texto, classe], tag = "div") => el(tag, texto, `estado ${clas
 
 const FILTROS = {
   ativos: ["Em aberto", (p) => !descartado(p)],
+  kits: ["Kits", (p) => p.kit],
   descartados: ["Descartados", descartado],
   todos: ["Todos", () => true],
 };
@@ -172,6 +174,7 @@ async function atualizar() {
     $("g-qtd").max = e.max_produtos_garimpo;
     desenharLimite();
     desenharBloqueio();
+    desenharCriterios();
     desenharProdutos();
     desenharPainel();
     desenharPedidos(pedidos);
@@ -208,7 +211,7 @@ function desenharFiltros() {
   const caixa = $("filtros");
   caixa.replaceChildren();
   for (const [chave, [rotulo, regra]] of Object.entries(FILTROS)) {
-    if (chave === "descartados" && !produtos.some(regra) && filtro !== chave) continue;
+    if (["kits", "descartados"].includes(chave) && !produtos.some(regra) && filtro !== chave) continue;
     const b = el("button", rotulo, "filtro");
     b.type = "button";
     b.setAttribute("aria-pressed", String(chave === filtro));
@@ -237,7 +240,9 @@ function desenharProdutos() {
     mostrarFoto(mini, p);
     const texto = el("div");
     texto.style.minWidth = "0";
-    texto.append(el("div", p.produto, "nome"), estadoEl(situacao(p)));
+    const nome = el("div", p.produto, "nome");
+    if (p.kit) nome.append(" ", el("span", "KIT", "etiqueta"));
+    texto.append(nome, estadoEl(situacao(p)));
     linha.append(mini, texto, el("span", "›", "seta"));
     linha.tabIndex = 0; // dá para abrir pelo teclado
     linha.setAttribute("role", "link");
@@ -254,6 +259,7 @@ function desenharPainel() {
   if (selecionado && produtos.length && !p) { location.hash = "#produtos"; return; } // apagado
   if (!p) return;
   $("pn-titulo").textContent = p.produto;
+  if (p.kit) $("pn-titulo").append(" ", el("span", "KIT", "etiqueta"));
   $("pn-sub").replaceChildren(estadoEl(situacao(p), "span"), `  ·  código ${p.codigo}`);
   $("pn-foto").dataset.foto = p.id;
   mostrarFoto($("pn-foto"), p);
@@ -297,7 +303,118 @@ function desenharPainel() {
   linha("Modelo 3D", p.modelo);
   linha("Licença", VENDA[p.venda]);
   dados.closest("details").hidden = !dados.children.length;
+  desenharPorque(p);
 }
+
+// "Por que foi escolhido" (D33): pedido à API ao abrir o produto e guardado até ele mudar.
+function desenharPorque(p) {
+  const cache = detalhes[p.id];
+  if (cache && cache.versao === p.atualizada_em) { preencherPorque(cache.dados); return; }
+  if (!cache) $("pn-porque-corpo").replaceChildren(el("span", "Carregando…", "text-secondary"));
+  json(`/api/produtos/${p.id}`).then((d) => {
+    detalhes[p.id] = { versao: p.atualizada_em, dados: d.justificativa };
+    if (selecionado === p.id) preencherPorque(d.justificativa);
+  }).catch((e) => avisar(e.message));
+}
+
+const SINAL = { ok: "✓", falha: "✕", pendente: "○" };
+function link(texto, url) {
+  const seguro = linkSeguro(url);
+  if (!seguro) return el("span", texto);
+  const a = el("a", texto);
+  a.href = seguro;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+function preencherPorque(j) {
+  const corpo = $("pn-porque-corpo");
+  corpo.replaceChildren();
+  const titulo = (t) => corpo.append(el("h4", t));
+  if (j.motivo_em_alta) {
+    const par = el("p", null, "mb-0");
+    par.append(el("b", "Por que está em alta: "), j.motivo_em_alta);
+    corpo.append(par);
+  }
+  if (j.criterios.length) {
+    titulo("Critérios de venda");
+    const passou = j.criterios.filter((c) => c.estado === "ok").length;
+    const falhou = j.criterios.filter((c) => c.estado === "falha").length;
+    corpo.append(el("p", `Passou em ${passou} de ${j.criterios.length}.`
+      + (falhou ? " Avaliado antes das regras atuais ou escolhido à mão: confira os ✕ antes de investir." : ""),
+    `mb-2 ${falhou ? "text-warning-emphasis" : "text-success"}`));
+    const ol = el("ul", null, "checagem mb-0");
+    for (const c of j.criterios) {
+      const li = el("li", null, c.estado);
+      const texto = el("span");
+      texto.append(el("b", c.criterio + ": "), c.resultado, el("span", `regra: ${c.regra}`, "regra"));
+      li.append(el("span", SINAL[c.estado], "sinal"), texto);
+      ol.append(li);
+    }
+    corpo.append(ol);
+    if (j.criterios.some((c) => c.estado === "pendente")) {
+      corpo.append(el("p", "○ = ainda sem dado: aparece depois da ficha ou do peso e tempo reais.", "text-secondary mt-1 mb-0"));
+    }
+  }
+  if (j.anuncios.length) {
+    titulo("Anúncios vistos no Brasil");
+    const ul = el("ul", null, "provas mb-0");
+    for (const a of j.anuncios) {
+      const li = el("li");
+      li.append(link(a.titulo, a.url), ` · ${reais(a.preco)}`);
+      if (a.vendidos) li.append(` · ${a.vendidos}`);
+      if (a.injetado) li.append(" ", el("span", "injetado", "text-warning-emphasis"));
+      ul.append(li);
+    }
+    corpo.append(ul);
+    if (j.resumo_procura) corpo.append(el("p", j.resumo_procura, "text-secondary mt-1 mb-0"));
+  }
+  if (j.evidencias.length) {
+    titulo("Sinais encontrados pelo Radar");
+    const ul = el("ul", null, "provas mb-0");
+    for (const e of j.evidencias) {
+      const li = el("li");
+      li.append(el("b", `${e.fonte}: `), link(e.evidencia, e.url));
+      ul.append(li);
+    }
+    corpo.append(ul);
+  }
+  if (j.justificativa_modelo) {
+    titulo("Por que este modelo 3D");
+    corpo.append(el("p", j.justificativa_modelo, "mb-0"));
+  }
+  if (j.alertas.length) {
+    titulo("Cuidados");
+    corpo.append(el("ul", null, "mb-0"));
+    for (const a of j.alertas) corpo.lastChild.append(el("li", a));
+  }
+  if (!corpo.children.length) {
+    corpo.append(el("p", "Cadastrado à mão: ainda sem pesquisa. Gere a ficha para o agente medir a procura e conferir os critérios.", "text-secondary mb-0"));
+  }
+}
+
+// Aba Buscar: os critérios em uso (vêm do config pela API) e a ajuda do interruptor de kits.
+function desenharCriterios() {
+  const lista = estado.criterios || [];
+  const ol = $("criterios");
+  ol.replaceChildren();
+  for (const c of lista) {
+    const li = el("li");
+    li.append(el("b", c.criterio), ` — ${c.regra}.`, el("span", c.porque, "porque"));
+    ol.append(li);
+  }
+  const n = lista.findIndex((c) => c.criterio === "Margem");
+  $("crit-demanda").textContent = n > 0 ? `1 a ${n}` : "";
+  ol.closest("section").hidden = !lista.length;
+}
+function desenharAjudaKits() {
+  $("g-kits-ajuda").textContent = $("g-kits").checked
+    ? "Ligado: pelo menos metade dos produtos vem como kit, um conjunto de peças vendido num anúncio só, com impressão total em até 3 h."
+    : "Desligado: só peças avulsas, uma por anúncio.";
+}
+$("g-kits").onchange = desenharAjudaKits;
+desenharAjudaKits();
 
 // --- etapas do fluxo, lidas do log do pedido ----------------------------------
 // Cada etapa: [nome, para que serve]. A ordem é a do fluxo (docs/mvp.md).

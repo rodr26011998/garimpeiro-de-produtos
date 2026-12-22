@@ -114,7 +114,12 @@
           <div class="small text-secondary">Kits e variações</div>
           <ul id="pn-kits-lista" class="mb-2 ps-3"></ul>
         </div>
-        <details class="mais">
+        <section id="pn-porque" class="explica mt-3">
+          <h3 class="h6">Por que foi escolhido</h3>
+          <div id="pn-porque-corpo" class="small"></div>
+        </section>
+
+        <details class="mais mt-3">
           <summary class="small">Mais detalhes</summary>
           <dl id="pn-dados" class="row small mb-0 mt-2"></dl>
         </details>
@@ -136,9 +141,30 @@
               <label class="form-check-label" for="g-kits">Incluir kits</label>
             </div>
           </div>
+          <p id="g-kits-ajuda" class="form-text mt-n2 mb-3"></p>
           <button class="btn btn-primary">Garimpar</button>
           <div id="aviso-garimpo" class="form-text" hidden></div>
         </form>
+
+        <!-- D33: onde os kits aparecem e como o agente escolhe, à vista -->
+        <section class="explica mt-4">
+          <h3 class="h6">Onde aparecem os kits</h3>
+          <ol class="small mb-0">
+            <li><b>Kits garimpados</b>, com "Incluir kits" ligado: entram em <a href="#produtos">Produtos</a>
+              com a etiqueta <span class="etiqueta">KIT</span> e o nome começando por "Kit". O filtro Kits mostra só eles.</li>
+            <li><b>Kits sugeridos</b> para qualquer produto: depois da ficha, a tela do produto lista em
+              "Kits e variações" as combinações que valem um anúncio próprio (ex.: kit com 3 unidades).</li>
+          </ol>
+        </section>
+
+        <section class="explica mt-3">
+          <h3 class="h6">Como o agente escolhe</h3>
+          <p class="small text-secondary mb-2">Todo produto garimpado passa por estes critérios. Se falhar em um,
+            é descartado, e o motivo aparece no filtro Descartados e em Andamento. Os critérios
+            <span id="crit-demanda"></span> são conferidos quando o agente mede a procura no Brasil; os outros,
+            depois de calcular o custo. Na tela de cada produto, "Por que foi escolhido" mostra o resultado de cada um.</p>
+          <ol id="criterios" class="criterios small mb-0"></ol>
+        </section>
 
         <details class="mais mt-4">
           <summary>Já tenho uma ideia</summary>
