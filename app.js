@@ -163,6 +163,7 @@ function irPara() {
   $("tela-buscar").hidden = aba !== "buscar";
   $("tela-andamento").hidden = aba !== "andamento";
   $("tela-guia").hidden = aba !== "guia";
+  if (estado) desenharProdutos(); // Produtos e Descartados usam a mesma lista (D56)
   desenharPainel();
   desenharKit();
   if (estado) desenharOnde();
