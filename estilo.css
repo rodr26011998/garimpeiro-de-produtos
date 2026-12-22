@@ -80,9 +80,73 @@ pre { white-space: pre-wrap; word-break: break-word; }
   .card-body { padding: 0.9rem; }
   h1.h4 { font-size: 1.15rem; }
   .form-control, .form-control-sm { font-size: 16px; }
-  #pn-baixar .btn, #pn-gerar .btn, #form-medir .btn, #form-produto .btn { width: 100%; }
-  #painel .d-flex.flex-wrap > .text-center { width: 100%; }
+  #bt-baixar, #pn-gerar .btn, #form-medir .btn, #form-produto .btn { width: 100%; }
+  #tela-produto .d-flex.flex-wrap > .text-center { width: 100%; }
   .foto-grande { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; }
-  #painel .text-center .form-text { max-width: none !important; }
+  #tela-produto .text-center .form-text { max-width: none !important; }
   #produtos td { padding-left: 0.35rem; padding-right: 0.35rem; }
+}
+
+/* Abas: Produtos · Buscar novos · Andamento. Fixas no alto ao rolar. */
+.abas {
+  display: flex; gap: 0.25rem; position: sticky; top: 0; z-index: 10;
+  background: var(--grafite); border-bottom: 1px solid var(--borda); padding-top: 0.25rem;
+}
+.abas a {
+  flex: 1 1 0; text-align: center; padding: 0.6rem 0.5rem; color: var(--bs-secondary-color);
+  text-decoration: none; border-bottom: 3px solid transparent; font-weight: 500; white-space: nowrap;
+}
+.abas a:hover { color: var(--bs-body-color); }
+.abas a.ativa { color: var(--ciano); border-bottom-color: var(--ciano); }
+.contador {
+  display: inline-block; min-width: 1.4em; padding: 0 0.35em; border-radius: 1em;
+  font-size: 0.75em; background: var(--borda); color: var(--bs-body-color);
+}
+.contador:empty { display: none; }
+.contador.ativo { background: var(--ciano); color: #0d1b1e; animation: pulsar 1.6s ease-in-out infinite; }
+@keyframes pulsar { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .contador.ativo { animation: none; } }
+
+#produtos tr:focus-visible { outline: 2px solid var(--ciano); outline-offset: -2px; }
+
+/* Caminho do produto: Encontrado → Ficha gerada → Peso e tempo reais → Pronto para anunciar */
+.passos { display: flex; list-style: none; padding: 0; margin: 0.75rem 0 1rem; counter-reset: passo; }
+.passo {
+  flex: 1 1 0; position: relative; text-align: center; font-size: 0.8rem;
+  color: var(--bs-secondary-color); padding-top: 2.1rem;
+}
+.passo::before { /* a linha entre os círculos */
+  content: ""; position: absolute; top: 0.85rem; left: -50%; width: 100%; height: 2px; background: var(--borda);
+}
+.passo:first-child::before { display: none; }
+.marca-passo {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1;
+  width: 1.8rem; height: 1.8rem; border-radius: 50%; line-height: 1.65rem; font-weight: 700;
+  border: 2px solid var(--borda); background: var(--grafite-2); color: var(--bs-secondary-color);
+}
+.passo.feito { color: var(--bs-body-color); }
+.passo.feito .marca-passo { background: #198754; border-color: #198754; color: #fff; }
+.passo.feito::before, .passo.agora::before, .passo.rodando::before, .passo.atencao::before { background: #198754; }
+.passo.agora, .passo.rodando { color: var(--ciano); font-weight: 600; }
+.passo.agora .marca-passo, .passo.rodando .marca-passo { border-color: var(--ciano); color: var(--ciano); box-shadow: 0 0 10px rgba(var(--ciano-rgb), 0.4); }
+.passo.atencao { color: var(--cobre); font-weight: 600; }
+.passo.atencao .marca-passo { border-color: var(--cobre); color: var(--cobre); }
+
+/* Próximo passo: um bloco só, com destaque */
+.proximo { border: 1px solid rgba(var(--ciano-rgb), 0.5); background: rgba(var(--ciano-rgb), 0.05); border-radius: 0.5rem; padding: 0.9rem 1rem; margin-bottom: 0.5rem; }
+.proximo.pronto { border-color: rgba(25, 135, 84, 0.7); background: rgba(25, 135, 84, 0.1); }
+#pn-medir-dobra summary { cursor: pointer; color: var(--bs-secondary-color); }
+#pn-medir-dobra[open] summary { margin-bottom: 0.5rem; }
+#pn-medir:has(#pn-medir-dobra:not([hidden])) { border-style: dashed; background: none; }
+
+/* Andamento: pedidos que terminaram ficam fechados */
+#pedidos summary { cursor: pointer; list-style: none; }
+#pedidos summary::-webkit-details-marker { display: none; }
+#pedidos summary::before { content: "▸"; color: var(--bs-secondary-color); margin-right: 0.25rem; }
+#pedidos details[open] > summary::before { content: "▾"; }
+
+@media (max-width: 575.98px) {
+  .abas a { font-size: 0.9rem; padding: 0.55rem 0.2rem; }
+  .passo { font-size: 0.7rem; }
+  .proximo .btn { width: 100%; }
 }
