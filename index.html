@@ -46,6 +46,7 @@
       <nav class="abas mb-3" aria-label="Seções">
         <a href="#produtos" data-aba="produtos">Produtos <span id="n-produtos" class="contador"></span></a>
         <a href="#buscar" data-aba="buscar">Buscar</a>
+        <a href="#kits" data-aba="kits">Kits <span id="n-kits" class="contador"></span></a>
         <a href="#andamento" data-aba="andamento">Andamento <span id="n-andamento" class="contador ativo" hidden></span></a>
       </nav>
 
@@ -66,7 +67,12 @@
         <ul id="produtos" class="lista"></ul>
       </section>
 
-      <!-- Produtos: um kit aberto (D39): 2 ou 3 produtos diferentes vendidos juntos -->
+      <!-- Kits (D39): a lista. Aba própria entre Buscar e Andamento (D41) -->
+      <section id="tela-kits" hidden>
+        <ul id="kits-lista" class="lista"></ul>
+      </section>
+
+      <!-- Kits: um kit aberto (D39): 2 ou 3 produtos diferentes vendidos juntos -->
       <section id="tela-kit" hidden>
         <h2 id="kt-titulo" class="h4 mb-1"></h2>
         <div id="kt-sub" class="small text-secondary mb-3"></div>
@@ -156,8 +162,11 @@
         <p class="small text-secondary mb-3">O agente acha o que já vende no Brasil e traz com ficha. Leva de 10 a 30 min por produto.</p>
         <form id="form-garimpo" style="max-width: 460px">
           <div class="mb-3"><label class="form-label" for="g-categoria">Categoria <span class="text-secondary small">(opcional)</span></label>
-            <input id="g-categoria" class="form-control" maxlength="60" placeholder="banheiro, pet, jardim…" autocomplete="off">
-            <div class="form-text">Em branco: cozinha, mesa, escritório e TI.</div></div>
+            <input id="g-categoria" class="form-control" maxlength="150" placeholder="banheiro, pet, jardim" autocomplete="off" aria-describedby="g-categoria-ajuda g-previa">
+            <div id="g-categoria-ajuda" class="form-text">Em branco: cozinha, mesa, escritório e TI. Para mais de uma,
+              separe com vírgula (até 3): cada categoria vira uma busca separada. Só nomes de categoria:
+              conteúdo adulto (+18), armas, drogas, frases e links são recusados.</div>
+            <div id="g-previa" class="form-text" aria-live="polite"></div></div>
           <div class="d-flex align-items-end gap-3 mb-3">
             <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos</label>
               <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="width: 6rem"></div>
@@ -177,7 +186,7 @@
           <p class="small mb-2">Um kit junta <b>2 ou 3 produtos diferentes</b> que o cliente usa juntos, vendidos
             num anúncio só (ex.: bancada do banheiro: porta-escova, saboneteira e porta-cotonete).</p>
           <ol class="small mb-0">
-            <li><b>Em <a href="#kits">Produtos › Kits</a></b>: cada kit com os itens, por que vendem juntos e as contas
+            <li><b>Na aba <a href="#kits">Kits</a></b>: cada kit com os itens, por que vendem juntos e as contas
               somadas (tempo, custo, preço de referência e margem).</li>
             <li><b>Cada item</b> também aparece sozinho na lista, com a etiqueta <span class="etiqueta">KIT</span>
               e a própria ficha: ele precisa passar nos critérios abaixo por conta própria.</li>

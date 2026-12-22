@@ -21,7 +21,7 @@ let pedidos = [];
 let kits = []; // D39: kits de 2 ou 3 produtos diferentes
 let selecionado = null; // id do produto aberto (#produto/<id>)
 let kitAberto = null; // id do kit aberto (#kit/<id>)
-let aba = "produtos"; // produtos | buscar | andamento
+let aba = "produtos"; // produtos | buscar | kits | andamento
 let rotaAnterior = ""; // de onde a pessoa veio (D34): "produtos", "buscar", "andamento" ou "produto/<id>"
 let filtro = "ativos";
 let estado = null;
@@ -135,7 +135,6 @@ function forcaEl(f) {
 
 const FILTROS = {
   ativos: ["Em aberto", (p) => !descartado(p)],
-  kits: ["Kits", (p) => p.kits?.length > 0], // a lista mostra os kits, não os produtos (D39)
   descartados: ["Descartados", descartado],
   todos: ["Todos", () => true],
 };
@@ -154,15 +153,14 @@ function irPara() {
   const [tela, id] = (location.hash.slice(1) || "produtos").split("/");
   selecionado = tela === "produto" && id ? id : null;
   kitAberto = tela === "kit" && id ? id : null;
-  if (tela === "kits") filtro = "kits";
-  else if (tela === "produtos" && filtro === "kits") filtro = "ativos";
-  aba = ["buscar", "andamento"].includes(tela) ? tela : "produtos";
+  aba = kitAberto ? "kits" : ["buscar", "kits", "andamento"].includes(tela) ? tela : "produtos";
   document.querySelectorAll(".abas a").forEach((a) => {
     const atual = a.dataset.aba === aba;
     a.classList.toggle("ativa", atual);
     if (atual) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  $("tela-produtos").hidden = aba !== "produtos" || Boolean(selecionado) || Boolean(kitAberto);
+  $("tela-produtos").hidden = aba !== "produtos" || Boolean(selecionado);
+  $("tela-kits").hidden = aba !== "kits" || Boolean(kitAberto);
   $("tela-buscar").hidden = aba !== "buscar";
   $("tela-andamento").hidden = aba !== "andamento";
   desenharPainel();
@@ -208,6 +206,7 @@ async function atualizar() {
     desenharCriterios();
     desenharProdutos();
     desenharPainel();
+    desenharListaKits();
     desenharKit();
     desenharPedidos(pedidos);
     desenharOnde();
@@ -244,19 +243,11 @@ function desenharFiltros() {
   const caixa = $("filtros");
   caixa.replaceChildren();
   for (const [chave, [rotulo, regra]] of Object.entries(FILTROS)) {
-    const vazio = chave === "kits" ? !kits.length : chave === "descartados" && !produtos.some(regra);
-    if (vazio && filtro !== chave) continue;
+    if (chave === "descartados" && !produtos.some(regra) && filtro !== chave) continue;
     const b = el("button", rotulo, "filtro");
     b.type = "button";
     b.setAttribute("aria-pressed", String(chave === filtro));
-    b.onclick = () => {
-      filtro = chave;
-      // Kits tem endereço próprio (#kits): dá para voltar e mandar o link.
-      const destino = chave === "kits" ? "#kits" : "#produtos";
-      if (rotaDe(location.hash) !== destino.slice(1)) location.hash = destino;
-      desenharProdutos();
-      desenharOnde();
-    };
+    b.onclick = () => { filtro = chave; desenharProdutos(); desenharOnde(); };
     caixa.append(b);
   }
 }
@@ -272,7 +263,6 @@ function desenharProdutos() {
   $("n-produtos").textContent = produtos.filter(FILTROS.ativos[1]).length || "";
   const ul = $("produtos");
   ul.replaceChildren();
-  if (filtro === "kits") { desenharListaKits(ul); return; }
   const lista = listaFiltrada();
   if (!lista.length) {
     ul.append(el("li", produtos.length ? "Nada aqui." : "Nenhum produto ainda. Comece em Buscar.", "vazio"));
@@ -370,14 +360,12 @@ function situacaoKit(k) {
   return [`Não fechou: ${n(ok, "item aprovado", "itens aprovados")}; precisa de 2`, "parado"];
 }
 
-function desenharListaKits(ul) {
-  const termo = $("busca").value.trim().toLowerCase();
-  const lista = kits.filter((k) => !termo || k.nome.toLowerCase().includes(termo)
-    || k.itens.some((i) => i.produto.toLowerCase().includes(termo)));
-  if (!lista.length) {
-    ul.append(el("li", kits.length ? "Nada aqui." : "Nenhum kit ainda. Ligue \"Montar kits\" em Buscar.", "vazio"));
-  }
-  for (const k of lista) {
+function desenharListaKits() {
+  $("n-kits").textContent = kits.length || "";
+  const ul = $("kits-lista");
+  ul.replaceChildren();
+  if (!kits.length) ul.append(el("li", "Nenhum kit ainda. Ligue \"Montar kits\" em Buscar.", "vazio"));
+  for (const k of kits) {
     const li = el("li");
     const linha = el("div", null, "linha-produto");
     const texto = el("div");
@@ -545,8 +533,46 @@ function desenharCriterios() {
   $("crit-demanda").textContent = n > 0 ? `1 a ${n}` : "";
   ol.closest("section").hidden = !lista.length;
 }
+// D40: categorias separadas por vírgula viram buscas separadas; a prévia mostra quais e o
+// total antes de pedir. As proteções de verdade ficam na API (a mesma regra vale para todos).
+function categoriasDigitadas() {
+  const vistas = new Set();
+  return $("g-categoria").value.split(",").map((c) => c.trim().replace(/\s+/g, " ")).filter((c) => {
+    const chave = c.toLowerCase();
+    if (!c || vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+}
+function desenharPrevia() {
+  const cats = categoriasDigitadas();
+  const qtd = Number($("g-qtd").value) || 1;
+  const max = estado?.max_produtos_garimpo || 3;
+  const unidade = $("g-kits").checked ? ["kit", "kits"] : ["produto", "produtos"];
+  const previa = $("g-previa");
+  previa.replaceChildren();
+  previa.className = "form-text";
+  if (cats.length > 3) {
+    previa.textContent = "No máximo 3 categorias por vez.";
+    previa.classList.add("text-warning-emphasis");
+    return;
+  }
+  if (cats.length < 2) return;
+  const total = qtd * cats.length;
+  previa.append(`${cats.length} buscas separadas: `);
+  cats.forEach((c, i) => { if (i) previa.append(" "); previa.append(el("span", c, "etiqueta")); });
+  previa.append(` · ${n(qtd, unidade[0], unidade[1])} em cada (${total} no total).`);
+  if (total > max) {
+    previa.append(` O máximo é ${max} por vez: diminua a quantidade ou as categorias.`);
+    previa.classList.add("text-warning-emphasis");
+  }
+}
+$("g-categoria").oninput = desenharPrevia;
+$("g-qtd").oninput = desenharPrevia;
+
 function desenharAjudaKits() {
   const ligado = $("g-kits").checked;
+  desenharPrevia();
   $("g-qtd-rotulo").textContent = ligado ? "Quantos kits" : "Quantos";
   $("g-kits-ajuda").textContent = ligado
     ? "Ligado: o agente monta kits de 2 ou 3 produtos diferentes que se usam juntos (ex.: porta-escova + saboneteira + porta-cotonete). Cada item passa sozinho pelos critérios; o kit fecha com pelo menos 2."
@@ -793,7 +819,7 @@ function frasePedido(ped) {
   if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
   return `Rodando: ${tituloPedido(ped)} · ${etapaAtual(ped)} · ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
-const ROTULO_ROTA = { produtos: "Produtos", kits: "Kits", buscar: "Buscar", andamento: "Andamento" };
+const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", kits: "Kits", andamento: "Andamento" };
 function rotuloRota(rota) {
   const [tela, id] = rota.split("/");
   if (tela === "produto") return produtos.find((x) => x.id === id)?.produto || "o produto";
@@ -845,7 +871,7 @@ function desenharOnde() {
     ir.push(linkIr("Lista de produtos", "#produtos"));
   } else if (kitAberto) {
     const k = kits.find((x) => x.id === kitAberto);
-    trilha = [["Produtos", "#produtos"], ["Kits", "#kits"], [k ? k.nome : "Kit"]];
+    trilha = [["Kits", "#kits"], [k ? k.nome : "Kit"]];
     if (k) {
       const ok = k.itens.filter((i) => i.ok);
       const avaliados = k.itens.filter((i) => i.ok || i.status === "descartada").length;
@@ -863,8 +889,8 @@ function desenharOnde() {
       for (const i of k.itens) ir.push(linkIr(curto(i.produto), `#produto/${i.id}`));
     }
     ir.push(linkIr("Lista de kits", "#kits"));
-  } else if (aba === "produtos" && filtro === "kits") {
-    trilha = [["Produtos", "#produtos"], ["Kits"]];
+  } else if (aba === "kits") {
+    trilha = [["Kits"]];
     const conta = (s) => kits.filter((k) => k.situacao === s).length;
     const [f, m, x] = [conta("fechado"), conta("montando"), conta("nao_fechou")];
     const partes = [f && `${f} ${f === 1 ? "fechado" : "fechados"}`, m && `${m} montando`,
@@ -874,7 +900,7 @@ function desenharOnde() {
       : ["Nenhum kit ainda. Ligue \"Montar kits\" em Buscar.", "parado"];
     ir.push(linkIr("Montar mais kits", "#buscar"));
     ir.push(linkIr(rodando.length ? `Andamento (${rodando.length} rodando)` : "Andamento", "#andamento"));
-    ir.push(linkIr("Todos os produtos", "#produtos"));
+    ir.push(linkIr("Produtos", "#produtos"));
   } else if (aba === "produtos") {
     trilha = [["Produtos"]];
     const abertos = produtos.filter(FILTROS.ativos[1]);
@@ -1026,12 +1052,18 @@ $("form-garimpo").onsubmit = comErro(async () => {
   const botao = $("form-garimpo").querySelector("button");
   botao.disabled = true; // evita pedir duas vezes
   try {
+    const cats = categoriasDigitadas();
+    const sucesso = cats.length > 1
+      ? `${cats.length} buscas na fila: ${cats.join(", ")}. Rodam uma de cada vez.`
+      : $("g-kits").checked ? "Garimpo de kits na fila." : "Garimpo na fila.";
     await pedir({
       tipo: "garimpo",
       produtos: Number($("g-qtd").value),
-      categoria: $("g-categoria").value.trim() || null,
+      categoria: cats.join(", ") || null,
       kits: $("g-kits").checked,
-    }, $("g-kits").checked ? "Garimpo de kits na fila." : "Garimpo na fila.");
+    }, sucesso);
+    $("g-categoria").value = "";
+    desenharPrevia();
     location.hash = "#andamento";
   } finally { desenharBloqueio(); }
 });
