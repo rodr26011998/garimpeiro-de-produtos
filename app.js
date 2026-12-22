@@ -18,7 +18,9 @@ let foraDoAr = false; // a última chamada não achou o servidor
 let timer = null;
 let produtos = [];
 let pedidos = [];
+let kits = []; // D39: kits de 2 ou 3 produtos diferentes
 let selecionado = null; // id do produto aberto (#produto/<id>)
+let kitAberto = null; // id do kit aberto (#kit/<id>)
 let aba = "produtos"; // produtos | buscar | andamento
 let rotaAnterior = ""; // de onde a pessoa veio (D34): "produtos", "buscar", "andamento" ou "produto/<id>"
 let filtro = "ativos";
@@ -133,7 +135,7 @@ function forcaEl(f) {
 
 const FILTROS = {
   ativos: ["Em aberto", (p) => !descartado(p)],
-  kits: ["Kits", (p) => p.kit],
+  kits: ["Kits", (p) => p.kits?.length > 0], // a lista mostra os kits, não os produtos (D39)
   descartados: ["Descartados", descartado],
   todos: ["Todos", () => true],
 };
@@ -147,20 +149,24 @@ function mostrar(logado) {
   if (logado) { irPara(); ciclo(); }
 }
 
-// Lê o endereço (#produtos, #buscar, #andamento, #produto/<id>) e mostra a tela certa.
+// Lê o endereço (#produtos, #kits, #buscar, #andamento, #produto/<id>, #kit/<id>) e mostra a tela certa.
 function irPara() {
   const [tela, id] = (location.hash.slice(1) || "produtos").split("/");
   selecionado = tela === "produto" && id ? id : null;
-  aba = selecionado ? "produtos" : ["buscar", "andamento"].includes(tela) ? tela : "produtos";
+  kitAberto = tela === "kit" && id ? id : null;
+  if (tela === "kits") filtro = "kits";
+  else if (tela === "produtos" && filtro === "kits") filtro = "ativos";
+  aba = ["buscar", "andamento"].includes(tela) ? tela : "produtos";
   document.querySelectorAll(".abas a").forEach((a) => {
     const atual = a.dataset.aba === aba;
     a.classList.toggle("ativa", atual);
     if (atual) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  $("tela-produtos").hidden = aba !== "produtos" || Boolean(selecionado);
+  $("tela-produtos").hidden = aba !== "produtos" || Boolean(selecionado) || Boolean(kitAberto);
   $("tela-buscar").hidden = aba !== "buscar";
   $("tela-andamento").hidden = aba !== "andamento";
   desenharPainel();
+  desenharKit();
   if (estado) desenharOnde();
 }
 const abrirProduto = (id) => { location.hash = `#produto/${id}`; };
@@ -188,10 +194,13 @@ async function ciclo() {
 
 async function atualizar() {
   try {
-    const [e, lista, ped] = await Promise.all([json("/api/estado"), json("/api/produtos"), json("/api/pedidos")]);
+    const [e, lista, ped, ks] = await Promise.all([
+      json("/api/estado"), json("/api/produtos"), json("/api/pedidos"), json("/api/kits"),
+    ]);
     estado = e;
     produtos = lista;
     pedidos = ped;
+    kits = ks;
     $("nome").textContent = e.nome;
     $("g-qtd").max = e.max_produtos_garimpo;
     desenharLimite();
@@ -199,6 +208,7 @@ async function atualizar() {
     desenharCriterios();
     desenharProdutos();
     desenharPainel();
+    desenharKit();
     desenharPedidos(pedidos);
     desenharOnde();
     ocupado = pedidos.some((p) => p.status === "fila" || p.status === "rodando");
@@ -234,11 +244,19 @@ function desenharFiltros() {
   const caixa = $("filtros");
   caixa.replaceChildren();
   for (const [chave, [rotulo, regra]] of Object.entries(FILTROS)) {
-    if (["kits", "descartados"].includes(chave) && !produtos.some(regra) && filtro !== chave) continue;
+    const vazio = chave === "kits" ? !kits.length : chave === "descartados" && !produtos.some(regra);
+    if (vazio && filtro !== chave) continue;
     const b = el("button", rotulo, "filtro");
     b.type = "button";
     b.setAttribute("aria-pressed", String(chave === filtro));
-    b.onclick = () => { filtro = chave; desenharProdutos(); desenharOnde(); };
+    b.onclick = () => {
+      filtro = chave;
+      // Kits tem endereço próprio (#kits): dá para voltar e mandar o link.
+      const destino = chave === "kits" ? "#kits" : "#produtos";
+      if (rotaDe(location.hash) !== destino.slice(1)) location.hash = destino;
+      desenharProdutos();
+      desenharOnde();
+    };
     caixa.append(b);
   }
 }
@@ -252,9 +270,10 @@ function listaFiltrada() {
 function desenharProdutos() {
   desenharFiltros();
   $("n-produtos").textContent = produtos.filter(FILTROS.ativos[1]).length || "";
-  const lista = listaFiltrada();
   const ul = $("produtos");
   ul.replaceChildren();
+  if (filtro === "kits") { desenharListaKits(ul); return; }
+  const lista = listaFiltrada();
   if (!lista.length) {
     ul.append(el("li", produtos.length ? "Nada aqui." : "Nenhum produto ainda. Comece em Buscar.", "vazio"));
   }
@@ -268,7 +287,11 @@ function desenharProdutos() {
     const texto = el("div");
     texto.style.minWidth = "0";
     const nome = el("div", p.produto, "nome");
-    if (p.kit) nome.append(" ", el("span", "KIT", "etiqueta"));
+    if (p.kits?.length) {
+      const tag = el("span", "KIT", "etiqueta");
+      tag.title = "Faz parte de: " + p.kits.map((k) => k.nome).join(", ");
+      nome.append(" ", tag);
+    }
     texto.append(nome, estadoEl(situacao(p)));
     linha.append(mini, texto, forcaEl(p.forca_venda), el("span", "›", "seta"));
     linha.tabIndex = 0; // dá para abrir pelo teclado
@@ -286,8 +309,14 @@ function desenharPainel() {
   if (selecionado && produtos.length && !p) { location.hash = "#produtos"; return; } // apagado
   if (!p) return;
   $("pn-titulo").textContent = p.produto;
-  if (p.kit) $("pn-titulo").append(" ", el("span", "KIT", "etiqueta"));
   $("pn-sub").textContent = `${forcaTexto(p.forca_venda)} · código ${p.codigo}`; // o estado já está no alto (D34)
+  const noKit = $("pn-kit");
+  noKit.replaceChildren();
+  if (p.kits?.length) {
+    noKit.append(el("span", "Faz parte do ", "text-secondary"));
+    p.kits.forEach((k, i) => { if (i) noKit.append(", "); noKit.append(linkIr(k.nome, `#kit/${k.id}`)); });
+  }
+  noKit.hidden = !p.kits?.length;
   $("pn-foto").dataset.foto = p.id;
   mostrarFoto($("pn-foto"), p);
   $("pn-foto-acao").textContent = p.foto ? "trocar foto" : "adicionar foto";
@@ -331,6 +360,88 @@ function desenharPainel() {
   linha("Licença", VENDA[p.venda]);
   dados.closest("details").hidden = !dados.children.length;
   desenharPorque(p);
+}
+
+// --- kits (D39): 2 ou 3 produtos diferentes vendidos juntos ----------------------
+function situacaoKit(k) {
+  const ok = k.itens.filter((i) => i.ok).length;
+  if (k.situacao === "fechado") return [`Kit fechado: ${ok} de ${k.itens.length} itens aprovados`, "ok"];
+  if (k.situacao === "montando") return [`Montando: ${ok} de ${k.itens.length} aprovados até agora`, "acao"];
+  return [`Não fechou: ${n(ok, "item aprovado", "itens aprovados")}; precisa de 2`, "parado"];
+}
+
+function desenharListaKits(ul) {
+  const termo = $("busca").value.trim().toLowerCase();
+  const lista = kits.filter((k) => !termo || k.nome.toLowerCase().includes(termo)
+    || k.itens.some((i) => i.produto.toLowerCase().includes(termo)));
+  if (!lista.length) {
+    ul.append(el("li", kits.length ? "Nada aqui." : "Nenhum kit ainda. Ligue \"Montar kits\" em Buscar.", "vazio"));
+  }
+  for (const k of lista) {
+    const li = el("li");
+    const linha = el("div", null, "linha-produto");
+    const texto = el("div");
+    texto.style.minWidth = "0";
+    texto.append(
+      el("div", k.nome, "nome"),
+      el("div", k.itens.map((i) => i.produto).join(" + "), "small text-secondary text-truncate"),
+      estadoEl(situacaoKit(k)),
+    );
+    linha.append(texto, el("span", "›", "seta"));
+    linha.tabIndex = 0;
+    linha.setAttribute("role", "link");
+    const abrir = () => { location.hash = `#kit/${k.id}`; };
+    linha.onclick = abrir;
+    linha.onkeydown = (ev) => { if (ev.key === "Enter") abrir(); };
+    li.append(linha);
+    ul.append(li);
+  }
+}
+
+const MARKETPLACE = { mercado_livre: "no Mercado Livre", shopee: "na Shopee" };
+const decimal = (v) => String(v).replace(".", ",");
+function desenharKit() {
+  const k = kitAberto && kits.find((x) => x.id === kitAberto);
+  $("tela-kit").hidden = !k;
+  if (kitAberto && estado && !k) { location.hash = "#kits"; return; } // apagado
+  if (!k) return;
+  $("kt-titulo").textContent = k.nome;
+  $("kt-sub").textContent = n(k.itens.length, "produto", "produtos diferentes") + (k.categoria ? ` · ${k.categoria}` : "");
+  $("kt-porque").replaceChildren();
+  if (k.por_que_juntos) $("kt-porque").append(el("b", "Por que vendem juntos: "), k.por_que_juntos);
+  $("kt-porque").hidden = !k.por_que_juntos;
+
+  const ul = $("kt-itens");
+  ul.replaceChildren();
+  for (const i of k.itens) {
+    const est = i.ok ? "ok" : i.status === "descartada" ? "falha" : "pendente";
+    const p = produtos.find((x) => x.id === i.id);
+    const detalhe = i.ok ? (p?.tem_pdf ? "aprovado, com ficha" : "aprovado; falta gerar a ficha")
+      : est === "falha" ? `fora do kit: ${i.motivo_descarte || "não passou nos critérios"}`
+        : "ainda não avaliado";
+    const li = el("li", null, est);
+    const texto = el("span");
+    texto.append(linkIr(i.produto, `#produto/${i.id}`), el("span", detalhe, "regra"));
+    li.append(el("span", SINAL[est], "sinal"), texto);
+    ul.append(li);
+  }
+
+  const dl = $("kt-conta");
+  dl.replaceChildren();
+  const c = k.conta;
+  const linha = (rotulo, valor) => dl.append(el("dt", rotulo, "col-sm-5"), el("dd", valor, "col-sm-7 mb-1"));
+  if (c) {
+    linha("Tempo de impressão", `${decimal(c.horas)} h somando os itens`);
+    linha("Filamento", `${decimal(c.gramas)} g`);
+    linha("Custo de produção", reais(c.custo));
+    linha("Preço de referência", c.preco_mercado
+      ? `${reais(c.preco_mercado)} (soma dos preços de mercado dos itens)` : "falta o preço de mercado de um item");
+    for (const v of c.vendas) {
+      linha(`Lucro ${MARKETPLACE[v.marketplace] || `em ${v.marketplace}`}`, `${reais(v.lucro)} (margem de ${Math.round(v.margem * 100)}%)`);
+    }
+  }
+  dl.hidden = !c;
+  $("kt-sem-conta").hidden = Boolean(c);
 }
 
 // "Por que foi escolhido" (D33): pedido à API ao abrir o produto e guardado até ele mudar.
@@ -435,9 +546,11 @@ function desenharCriterios() {
   ol.closest("section").hidden = !lista.length;
 }
 function desenharAjudaKits() {
-  $("g-kits-ajuda").textContent = $("g-kits").checked
-    ? "Ligado: pelo menos metade dos produtos vem como kit, um conjunto de peças vendido num anúncio só, com impressão total em até 3 h."
-    : "Desligado: só peças avulsas, uma por anúncio.";
+  const ligado = $("g-kits").checked;
+  $("g-qtd-rotulo").textContent = ligado ? "Quantos kits" : "Quantos";
+  $("g-kits-ajuda").textContent = ligado
+    ? "Ligado: o agente monta kits de 2 ou 3 produtos diferentes que se usam juntos (ex.: porta-escova + saboneteira + porta-cotonete). Cada item passa sozinho pelos critérios; o kit fecha com pelo menos 2."
+    : "Desligado: produtos avulsos, um por anúncio.";
 }
 $("g-kits").onchange = desenharAjudaKits;
 desenharAjudaKits();
@@ -680,13 +793,15 @@ function frasePedido(ped) {
   if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
   return `Rodando: ${tituloPedido(ped)} · ${etapaAtual(ped)} · ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
-const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", andamento: "Andamento" };
+const ROTULO_ROTA = { produtos: "Produtos", kits: "Kits", buscar: "Buscar", andamento: "Andamento" };
 function rotuloRota(rota) {
   const [tela, id] = rota.split("/");
   if (tela === "produto") return produtos.find((x) => x.id === id)?.produto || "o produto";
+  if (tela === "kit") return kits.find((x) => x.id === id)?.nome || "o kit";
   return ROTULO_ROTA[tela] || "Produtos";
 }
 const linkIr = (texto, hash) => { const a = el("a", texto); a.href = hash; return a; };
+const curto = (t) => (t.length > 28 ? t.slice(0, 27).trimEnd() + "…" : t);
 // Plural simples: "1 produto", "2 produtos".
 const n = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
 
@@ -724,10 +839,42 @@ function desenharOnde() {
     else if (rotulo === "Conferir a licença") agora = ["Pronto, mas confira a licença antes de vender.", classe];
     else agora = ["Pronto para anunciar: baixe a ficha e publique.", classe];
     if (ped) ir.push(linkIr("Andamento deste pedido", "#andamento"));
-    const curto = (t) => (t.length > 28 ? t.slice(0, 27).trimEnd() + "…" : t);
+    for (const k of p.kits || []) ir.push(linkIr(`Kit: ${curto(k.nome)}`, `#kit/${k.id}`));
     if (i > 0) ir.push(linkIr(`← Anterior: ${curto(lista[i - 1].produto)}`, `#produto/${lista[i - 1].id}`));
     if (i >= 0 && i < lista.length - 1) ir.push(linkIr(`Próximo: ${curto(lista[i + 1].produto)} →`, `#produto/${lista[i + 1].id}`));
     ir.push(linkIr("Lista de produtos", "#produtos"));
+  } else if (kitAberto) {
+    const k = kits.find((x) => x.id === kitAberto);
+    trilha = [["Produtos", "#produtos"], ["Kits", "#kits"], [k ? k.nome : "Kit"]];
+    if (k) {
+      const ok = k.itens.filter((i) => i.ok);
+      const avaliados = k.itens.filter((i) => i.ok || i.status === "descartada").length;
+      if (k.situacao === "fechado") {
+        const semFicha = ok.filter((i) => !produtos.find((x) => x.id === i.id)?.tem_pdf);
+        agora = semFicha.length
+          ? [`Kit fechado com ${ok.length} itens. Próximo passo: gerar a ficha de ${semFicha.map((i) => i.produto).join(", ")}.`, "acao"]
+          : [`Kit fechado: os ${ok.length} itens têm ficha. Imprima um de cada e anuncie o kit pelo preço de referência.`, "ok"];
+      } else if (k.situacao === "montando") {
+        agora = [`Montando: ${avaliados} de ${k.itens.length} itens avaliados. O kit fecha com 2 aprovados.`, "acao"];
+      } else {
+        agora = [`Não fechou: ${n(ok.length, "item passou", "itens passaram")} nos critérios; o kit precisa de 2.`, "parado"];
+      }
+      if (k.situacao === "montando" && rodando.length) ir.push(linkIr("Andamento", "#andamento"));
+      for (const i of k.itens) ir.push(linkIr(curto(i.produto), `#produto/${i.id}`));
+    }
+    ir.push(linkIr("Lista de kits", "#kits"));
+  } else if (aba === "produtos" && filtro === "kits") {
+    trilha = [["Produtos", "#produtos"], ["Kits"]];
+    const conta = (s) => kits.filter((k) => k.situacao === s).length;
+    const [f, m, x] = [conta("fechado"), conta("montando"), conta("nao_fechou")];
+    const partes = [f && `${f} ${f === 1 ? "fechado" : "fechados"}`, m && `${m} montando`,
+      x && `${x} ${x === 1 ? "não fechou" : "não fecharam"}`].filter(Boolean);
+    agora = kits.length
+      ? [`${n(kits.length, "kit", "kits")}: ${partes.join(", ")}.`, f ? "ok" : m ? "acao" : "parado"]
+      : ["Nenhum kit ainda. Ligue \"Montar kits\" em Buscar.", "parado"];
+    ir.push(linkIr("Montar mais kits", "#buscar"));
+    ir.push(linkIr(rodando.length ? `Andamento (${rodando.length} rodando)` : "Andamento", "#andamento"));
+    ir.push(linkIr("Todos os produtos", "#produtos"));
   } else if (aba === "produtos") {
     trilha = [["Produtos"]];
     const abertos = produtos.filter(FILTROS.ativos[1]);
@@ -775,6 +922,7 @@ function desenharOnde() {
         if (achado) ir.push(linkIr(`Ver ${achado.produto}`, `#produto/${achado.id}`));
       }
     }
+    if (ultimo && !atual && /kit\(s\)/.test(ultimo.descricao)) ir.push(linkIr("Ver kits", "#kits"));
     ir.push(linkIr("Buscar novos", "#buscar"));
     ir.push(linkIr("Produtos", "#produtos"));
   }
@@ -883,7 +1031,7 @@ $("form-garimpo").onsubmit = comErro(async () => {
       produtos: Number($("g-qtd").value),
       categoria: $("g-categoria").value.trim() || null,
       kits: $("g-kits").checked,
-    }, "Garimpo na fila.");
+    }, $("g-kits").checked ? "Garimpo de kits na fila." : "Garimpo na fila.");
     location.hash = "#andamento";
   } finally { desenharBloqueio(); }
 });
