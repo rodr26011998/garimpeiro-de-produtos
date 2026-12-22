@@ -5,206 +5,164 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- D27: só roda o app.js daqui, e só conversa com a API (Render, túnel ou teste local). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' blob: data:; connect-src 'self' https://*.onrender.com https://*.trycloudflare.com http://127.0.0.1:8000 http://localhost:8000; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <title>Garimpeiro de Produtos</title>
+  <title>Garimpeiro</title>
   <link rel="icon" type="image/svg+xml" href="icone.svg">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <div class="container py-3 py-sm-4" style="max-width: 920px">
+  <!-- D32: menos texto e menos enfeite. Cada tela tem uma ação principal; o resto fica
+       recolhido. Ver docs/web.md, "Princípios da página". -->
+  <div class="container py-3 py-sm-4" style="max-width: 760px">
 
-    <header class="d-flex justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3">
-      <div>
-        <h1 class="h4 mb-1 d-flex align-items-center gap-2">
-          <img src="icone.svg" alt="" width="28" height="28"> Garimpeiro de Produtos
-        </h1>
-        <p class="text-secondary small mb-0 d-none d-sm-block">Encontra produtos para imprimir em 3D e vender, e gera a ficha de impressão de cada um.</p>
-      </div>
-      <div id="usuario" class="text-end small text-nowrap" hidden>
-        <div class="fw-semibold" id="nome"></div>
-        <button id="sair" class="btn btn-link btn-sm p-0">sair</button>
-      </div>
+    <header class="topo" id="topo" hidden>
+      <span class="marca"><img src="icone.svg" alt="" width="32" height="32"> Garimpeiro</span>
+      <span class="small text-secondary"><span id="nome"></span> · <button id="sair" class="btn btn-link btn-sm p-0 align-baseline">sair</button></span>
     </header>
 
     <div id="mensagem" class="alert py-2" role="status" hidden></div>
 
     <!-- Entrar -->
-    <section id="tela-login" class="card mx-auto" style="max-width: 420px">
-      <div class="card-body">
-        <div class="text-center mb-3">
-          <span class="logo-anel"><img src="icone.svg" alt="" width="52" height="52"></span>
-          <div class="h5 mt-3 mb-0 marca fw-bold">Garimpeiro de Produtos</div>
-          <div class="small text-secondary">pesquisa · modelo 3D · preço · ficha</div>
-        </div>
-        <h2 class="h6 card-title text-secondary">Entrar</h2>
-        <form id="form-login">
-          <div class="mb-2" id="campo-servidor" hidden><label class="form-label">Servidor</label>
-            <input id="api" class="form-control" type="url" placeholder="https://....trycloudflare.com"></div>
-          <div class="mb-2"><label class="form-label">Usuário</label>
-            <input id="login" class="form-control" autocomplete="username" required></div>
-          <div class="mb-3"><label class="form-label">Senha</label>
-            <input id="senha" class="form-control" type="password" autocomplete="current-password" required></div>
-          <button class="btn btn-primary w-100">Entrar</button>
-        </form>
-      </div>
+    <section id="tela-login" class="entrar">
+      <img src="icone.svg" alt="" width="96" height="96">
+      <h1 class="marca-grande">Garimpeiro</h1>
+      <form id="form-login">
+        <div class="mb-2" id="campo-servidor" hidden><label class="form-label small" for="api">Servidor</label>
+          <input id="api" class="form-control" type="url" placeholder="https://....trycloudflare.com"></div>
+        <div class="mb-2"><label class="form-label small" for="login">Usuário</label>
+          <input id="login" class="form-control" autocomplete="username" required></div>
+        <div class="mb-3"><label class="form-label small" for="senha">Senha</label>
+          <input id="senha" class="form-control" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-primary w-100">Entrar</button>
+      </form>
     </section>
 
     <div id="tela-app" hidden>
 
-      <!-- Só aparece quando a IA grátis parou (texto em desenharLimite) -->
-      <div id="limite" class="alert alert-warning" role="status" hidden>
-        <div id="limite-titulo" class="fw-semibold"></div>
-        <div id="limite-texto" class="small"></div>
-      </div>
+      <!-- Só aparece quando a IA grátis parou -->
+      <div id="limite" class="alert alert-warning small py-2" role="status" hidden></div>
 
-      <!-- Três abas. O endereço (#produtos, #buscar, #andamento, #produto/<id>) guarda
-           onde a pessoa está: o botão Voltar do navegador e do celular funciona. -->
       <nav class="abas mb-3" aria-label="Seções">
         <a href="#produtos" data-aba="produtos">Produtos <span id="n-produtos" class="contador"></span></a>
-        <a href="#buscar" data-aba="buscar">Buscar novos</a>
+        <a href="#buscar" data-aba="buscar">Buscar</a>
         <a href="#andamento" data-aba="andamento">Andamento <span id="n-andamento" class="contador ativo" hidden></span></a>
       </nav>
 
       <!-- Produtos: a lista -->
       <section id="tela-produtos">
-        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-          <input id="busca" class="form-control form-control-sm" type="search" placeholder="Procurar por nome ou código" style="max-width: 260px" aria-label="Procurar produto">
-          <div id="filtros" class="d-flex flex-wrap gap-1" role="group" aria-label="Filtrar produtos"></div>
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+          <input id="busca" class="form-control form-control-sm flex-grow-1" type="search" placeholder="Procurar" style="max-width: 280px" aria-label="Procurar produto">
+          <div id="filtros" class="d-flex gap-1" role="group" aria-label="Filtrar produtos"></div>
         </div>
-        <div class="card">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead><tr><th style="width: 64px"></th><th>Produto</th><th>Situação</th><th class="d-none d-sm-table-cell">Preço sugerido</th></tr></thead>
-              <tbody id="produtos"></tbody>
-            </table>
-          </div>
-        </div>
-        <p class="small text-secondary mt-2">Clique num produto para ver os detalhes e o próximo passo.</p>
+        <ul id="produtos" class="lista"></ul>
       </section>
 
       <!-- Produtos: um produto aberto -->
       <section id="tela-produto" hidden>
-        <a href="#produtos" class="btn btn-link btn-sm px-0 mb-2">← Voltar para a lista</a>
-        <div class="card border-primary">
-          <div class="card-body">
-            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
-              <div>
-                <h2 id="pn-titulo" class="h5 mb-1"></h2>
-                <div id="pn-sub" class="small text-secondary"></div>
-              </div>
-              <button id="bt-baixar" class="btn btn-outline-primary btn-sm" hidden>Baixar ficha (PDF)</button>
-            </div>
+        <a href="#produtos" class="voltar">← Produtos</a>
 
-            <ol id="pn-passos" class="passos" aria-label="Caminho até anunciar"></ol>
-
-            <div id="pn-descartado" class="alert alert-secondary small py-2" hidden></div>
-            <div id="pn-licenca" class="alert alert-danger small py-2" hidden>A licença deste modelo 3D <b>não permite vender</b>. Antes de anunciar, compre a licença comercial ou troque o modelo (veja as alternativas no PDF).</div>
-
-            <!-- Próximo passo: só um destes aparece por vez -->
-            <div id="pn-gerando" class="proximo" hidden>
-              <h3 class="h6">Gerando a ficha…</h3>
-              <p class="small text-secondary mb-2">Leva de 5 a 15 minutos. Você pode sair desta tela.</p>
-              <a href="#andamento" class="btn btn-outline-primary btn-sm">Ver o andamento</a>
-            </div>
-
-            <div id="pn-gerar" class="proximo" hidden>
-              <h3 class="h6">Próximo passo: gerar a ficha de impressão</h3>
-              <p class="small text-secondary mb-1"><b>O agente faz:</b> mede a procura no Brasil, procura o modelo 3D e a licença, calcula o preço e escreve o anúncio.</p>
-              <p class="small text-secondary mb-2"><b>Você recebe:</b> a ficha em PDF, em 5 a 15 minutos.</p>
-              <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha de impressão</button>
-              <div id="aviso-gerar" class="form-text" hidden></div>
-            </div>
-
-            <div id="pn-medir" class="proximo" hidden>
-              <h3 id="pn-medir-titulo" class="h6">Próximo passo: informar peso e tempo reais</h3>
-              <details id="pn-medir-dobra">
-                <summary class="small">Corrigir peso e tempo</summary>
-              </details>
-              <form id="form-medir">
-                <p class="small text-secondary mb-2">Fatie no Creality Print ou imprima uma unidade e informe o peso e o tempo de <u>uma</u> unidade. O preço e a ficha são refeitos em segundos.</p>
-                <div class="row g-2 align-items-end">
-                  <div class="col-6 col-sm-3"><label class="form-label small" for="m-gramas">Peso (gramas)</label>
-                    <input id="m-gramas" class="form-control form-control-sm" type="number" step="0.1" min="0.1" placeholder="18" required></div>
-                  <div class="col-6 col-sm-3"><label class="form-label small" for="m-horas">Tempo (horas)</label>
-                    <input id="m-horas" class="form-control form-control-sm" type="number" step="0.05" min="0.05" placeholder="1.2" required></div>
-                  <div class="col-12 col-sm-auto"><button class="btn btn-primary btn-sm">Recalcular preço</button></div>
-                </div>
-                <div class="form-text">1h12 = 1.2 · 45 min = 0.75</div>
-              </form>
-            </div>
-
-            <div id="pn-pronto" class="proximo pronto" hidden>
-              <h3 class="h6 mb-1">Pronto para anunciar</h3>
-              <p class="small mb-0">Baixe a ficha: ela tem o modelo 3D, o preço e o texto do anúncio.</p>
-            </div>
-
-            <!-- Detalhes -->
-            <div class="d-flex gap-3 align-items-start flex-wrap mt-3">
-              <div class="text-center">
-                <img id="pn-foto" class="foto-grande rounded border" alt="Foto do produto">
-                <label class="btn btn-outline-secondary btn-sm mt-2 d-block">Enviar foto
-                  <input id="pn-arquivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-                </label>
-                <div class="form-text" style="max-width: 160px">Foto da impressão de teste ou print do modelo. JPG, PNG ou WebP, até 5 MB.</div>
-              </div>
-              <dl id="pn-dados" class="row small mb-0" style="flex: 1 1 300px; min-width: 0"></dl>
+        <div class="cabeca-produto">
+          <label class="foto-troca" title="Trocar a foto">
+            <img id="pn-foto" class="foto-grande" alt="Foto do produto">
+            <span id="pn-foto-acao">trocar foto</span>
+            <input id="pn-arquivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </label>
+          <div class="flex-grow-1" style="min-width: 0">
+            <h2 id="pn-titulo" class="h4 mb-1"></h2>
+            <div id="pn-sub" class="small text-secondary mb-3"></div>
+            <div class="d-flex flex-wrap gap-2">
+              <button id="bt-baixar" class="btn btn-primary btn-sm" hidden>Baixar ficha</button>
+              <a id="pn-modelo" class="btn btn-outline-light btn-sm" target="_blank" rel="noopener noreferrer" hidden>Modelo 3D ↗</a>
             </div>
           </div>
         </div>
+
+        <p id="pn-licenca" class="alerta" hidden>A licença deste modelo não permite vender. Compre a licença comercial antes de anunciar.</p>
+        <p id="pn-descartado" class="nota" hidden></p>
+
+        <!-- Próximo passo: só um aparece por vez -->
+        <div id="pn-gerando" class="proximo" hidden>
+          <b>Gerando a ficha…</b> <span class="text-secondary">5 a 15 min.</span>
+          <a href="#andamento" class="ms-1">Ver andamento</a>
+        </div>
+
+        <div id="pn-gerar" class="proximo" hidden>
+          <b>Próximo passo: gerar a ficha</b>
+          <p class="small text-secondary my-1">Procura, modelo 3D e anúncio num PDF. Leva de 5 a 15 min.</p>
+          <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha</button>
+          <div id="aviso-gerar" class="form-text" hidden></div>
+        </div>
+
+        <div id="pn-medir" class="proximo" hidden>
+          <b id="pn-medir-titulo">Próximo passo: peso e tempo de uma unidade</b>
+          <details id="pn-medir-dobra"><summary class="small">Corrigir peso e tempo</summary></details>
+          <form id="form-medir" class="row g-2 align-items-end mt-1">
+            <div class="col-6 col-sm-3"><label class="form-label small" for="m-gramas">Gramas</label>
+              <input id="m-gramas" class="form-control form-control-sm" type="number" step="0.1" min="0.1" placeholder="18" required></div>
+            <div class="col-6 col-sm-3"><label class="form-label small" for="m-horas">Horas</label>
+              <input id="m-horas" class="form-control form-control-sm" type="number" step="0.05" min="0.05" placeholder="0.75" required></div>
+            <div class="col-12 col-sm-auto"><button class="btn btn-primary btn-sm">Salvar</button></div>
+            <div class="col-12 form-text mt-0">45 min = 0.75</div>
+          </form>
+        </div>
+
+        <div id="pn-pronto" class="proximo pronto" hidden><b>Pronto para anunciar.</b></div>
+
+        <p id="pn-descricao" class="mt-3 mb-2"></p>
+        <div id="pn-kits" hidden>
+          <div class="small text-secondary">Kits e variações</div>
+          <ul id="pn-kits-lista" class="mb-2 ps-3"></ul>
+        </div>
+        <details class="mais">
+          <summary class="small">Mais detalhes</summary>
+          <dl id="pn-dados" class="row small mb-0 mt-2"></dl>
+        </details>
       </section>
 
-      <!-- Buscar novos -->
+      <!-- Buscar -->
       <section id="tela-buscar" hidden>
-        <div class="card mb-3">
-          <div class="card-body">
-            <h2 class="h5">Deixar o agente garimpar</h2>
-            <p class="small mb-3">O agente descobre o que está vendendo e traz os melhores <b>já com ficha</b>, em 10 a 30 minutos por produto.</p>
-            <p id="foco" class="small mb-3" hidden></p>
-            <form id="form-garimpo" class="row g-2 align-items-end">
-              <div class="col-5 col-sm-auto"><label class="form-label" for="g-qtd">Quantos produtos</label>
-                <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="max-width: 7rem"></div>
-              <div class="col-7 col-sm-auto"><button class="btn btn-primary w-100">Garimpar</button></div>
-              <div id="aviso-garimpo" class="col-12 form-text mt-1" hidden></div>
-            </form>
-            <p id="cota" class="small text-secondary mt-2 mb-0"></p>
-            <details class="mt-3">
-              <summary class="small">De onde vem o garimpo</summary>
-              <p class="small text-secondary mb-1 mt-1">O agente cruza estas fontes. Um produto que aparece em mais de uma é sinal forte.</p>
-              <ul id="fontes" class="list-unstyled small mb-0"></ul>
-            </details>
+        <h2 class="h5 mb-1">Garimpar produtos</h2>
+        <p class="small text-secondary mb-3">O agente acha o que já vende no Brasil e traz com ficha. Leva de 10 a 30 min por produto.</p>
+        <form id="form-garimpo" style="max-width: 460px">
+          <div class="mb-3"><label class="form-label" for="g-categoria">Categoria <span class="text-secondary small">(opcional)</span></label>
+            <input id="g-categoria" class="form-control" maxlength="60" placeholder="banheiro, pet, jardim…" autocomplete="off">
+            <div class="form-text">Em branco: cozinha, mesa, escritório e TI.</div></div>
+          <div class="d-flex align-items-end gap-3 mb-3">
+            <div><label class="form-label" for="g-qtd">Quantos</label>
+              <input id="g-qtd" class="form-control" type="number" min="1" value="1" required style="width: 6rem"></div>
+            <div class="form-check form-switch mb-2">
+              <input id="g-kits" class="form-check-input" type="checkbox" role="switch">
+              <label class="form-check-label" for="g-kits">Incluir kits</label>
+            </div>
           </div>
-        </div>
+          <button class="btn btn-primary">Garimpar</button>
+          <div id="aviso-garimpo" class="form-text" hidden></div>
+        </form>
 
-        <div class="card mb-3">
-          <div class="card-body">
-            <h2 class="h5">Já tenho uma ideia</h2>
-            <p class="small mb-3">Cadastre o produto e depois gere a ficha dele. Exemplo: o gancho de fone.</p>
-            <form id="form-produto" style="max-width: 560px">
-              <div class="mb-2"><label class="form-label" for="p-nome">Nome</label>
-                <input id="p-nome" class="form-control" placeholder="Gancho de fone para baixo da mesa" required minlength="3"></div>
-              <div class="mb-2"><label class="form-label" for="p-descricao">Descrição</label>
-                <textarea id="p-descricao" class="form-control" rows="2" placeholder="O que é, para que serve, como prende" required minlength="10"></textarea></div>
-              <div class="mb-3"><label class="form-label" for="p-palavras">Palavras de busca</label>
-                <input id="p-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" required>
-                <div class="form-text">Separadas por vírgula. A primeira em português, como o comprador digita.</div></div>
-              <button class="btn btn-outline-primary">Cadastrar</button>
-            </form>
-          </div>
-        </div>
+        <details class="mais mt-4">
+          <summary>Já tenho uma ideia</summary>
+          <form id="form-produto" class="mt-2" style="max-width: 460px">
+            <div class="mb-2"><label class="form-label small" for="p-nome">Nome</label>
+              <input id="p-nome" class="form-control" placeholder="Gancho de fone para baixo da mesa" required minlength="3"></div>
+            <div class="mb-2"><label class="form-label small" for="p-descricao">Para que serve</label>
+              <textarea id="p-descricao" class="form-control" rows="2" required minlength="10"></textarea></div>
+            <div class="mb-3"><label class="form-label small" for="p-palavras">Como o comprador procura</label>
+              <input id="p-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" required>
+              <div class="form-text">Separe por vírgula.</div></div>
+            <button class="btn btn-outline-light btn-sm">Cadastrar</button>
+          </form>
+        </details>
       </section>
 
       <!-- Andamento -->
       <section id="tela-andamento" hidden>
-        <p class="small text-secondary mb-2">Os pedidos rodam um por vez e a lista atualiza sozinha.
-          <span class="text-success">✓ feito</span> · <span class="text-primary">● em andamento</span> ·
-          ○ aguardando · <span class="text-danger">✕ descartado ou erro</span> · – não chegou lá</p>
         <div id="pedidos-ativos"></div>
         <div id="bloco-anteriores" hidden>
-          <h2 class="h6 text-secondary mt-3">Anteriores <span class="fw-normal">(clique para ver as etapas)</span></h2>
-          <div class="card"><ul id="pedidos" class="list-group list-group-flush"></ul></div>
+          <h2 class="h6 text-secondary mt-4 mb-2">Anteriores</h2>
+          <ul id="pedidos" class="lista lista-pedidos"></ul>
         </div>
-        <p id="sem-pedidos" class="text-secondary small" hidden>Nenhum pedido ainda. Gere a ficha de um produto ou garimpe em "Buscar novos".</p>
+        <p id="sem-pedidos" class="text-secondary small" hidden>Nenhum pedido ainda.</p>
       </section>
     </div>
   </div>

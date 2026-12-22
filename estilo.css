@@ -1,152 +1,128 @@
-/* Identidade visual: grafite, madeira, cobre e circuito ciano (ícone CAOS).
-   O resto é o tema escuro do Bootstrap. */
+/* Garimpeiro (D32): fundo liso, uma cor de destaque (ciano) só para ação e estado,
+   hierarquia por tamanho e peso da letra, poucas bordas. O cobre fica para a marca. */
 :root, [data-bs-theme="dark"] {
-  --grafite: #1c1e21;
-  --grafite-2: #26282c;
-  --borda: #3a3d42;
-  --madeira: #5c3b27;
-  --madeira-clara: #8a5c3f;
+  --fundo: #17191c;
+  --superficie: #1f2226;
+  --linha: #2e3237;
   --cobre: #d0a17f;
   --ciano: #3fd0e0;
   --ciano-rgb: 63, 208, 224;
+  --verde: #4cc38a;
+  --alerta: #e8a25c;
 
-  --bs-body-bg: var(--grafite);
-  --bs-body-color: #e6e1dc;
-  --bs-secondary-color: #a7a19b;
-  --bs-border-color: var(--borda);
+  --bs-body-bg: var(--fundo);
+  --bs-body-color: #e9e6e2;
+  --bs-secondary-color: #9a958f;
+  --bs-border-color: var(--linha);
   --bs-primary: var(--ciano);
   --bs-primary-rgb: var(--ciano-rgb);
   --bs-link-color: var(--ciano);
   --bs-link-color-rgb: var(--ciano-rgb);
   --bs-link-hover-color: #8ae6f0;
 }
-body { background: radial-gradient(ellipse at top, #2a2c31, var(--grafite) 60%) fixed; }
+body { line-height: 1.55; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
 
-/* Faixa metade madeira, metade circuito, no topo dos cartões */
-.card { background: var(--grafite-2); border-color: var(--borda); overflow: hidden; }
-.card::before {
-  content: ""; display: block; height: 3px;
-  background: linear-gradient(90deg, var(--madeira-clara) 0 50%, var(--ciano) 50% 100%);
-}
-h1, h2, .marca { color: var(--cobre); letter-spacing: 0.02em; }
-h1 { font-weight: 700; }
-header { border-color: var(--borda) !important; }
-
-/* Botões em ciano, com brilho de circuito */
+/* Botões */
+.btn { border-radius: 0.5rem; }
 .btn-primary {
   --bs-btn-color: #0d1b1e; --bs-btn-bg: var(--ciano); --bs-btn-border-color: var(--ciano);
   --bs-btn-hover-color: #0d1b1e; --bs-btn-hover-bg: #6fe0ec; --bs-btn-hover-border-color: #6fe0ec;
-  --bs-btn-active-bg: #2bb5c4; --bs-btn-active-color: #0d1b1e; font-weight: 600;
+  --bs-btn-active-bg: #2bb5c4; --bs-btn-active-color: #0d1b1e;
+  --bs-btn-disabled-bg: var(--linha); --bs-btn-disabled-border-color: var(--linha); --bs-btn-disabled-color: var(--bs-secondary-color);
+  font-weight: 600;
 }
-.btn-primary:hover { box-shadow: 0 0 12px rgba(var(--ciano-rgb), 0.45); }
-.btn-outline-primary {
-  --bs-btn-color: var(--ciano); --bs-btn-border-color: var(--ciano);
-  --bs-btn-hover-bg: var(--ciano); --bs-btn-hover-color: #0d1b1e; --bs-btn-hover-border-color: var(--ciano);
-}
-.form-control:focus { border-color: var(--ciano); box-shadow: 0 0 0 0.2rem rgba(var(--ciano-rgb), 0.25); }
-.border-primary { border-color: rgba(var(--ciano-rgb), 0.6) !important; }
+.btn-outline-light { --bs-btn-color: var(--bs-body-color); --bs-btn-border-color: var(--linha); --bs-btn-hover-bg: var(--superficie); --bs-btn-hover-color: var(--bs-body-color); --bs-btn-hover-border-color: var(--bs-secondary-color); }
+.form-control { background: var(--superficie); border-color: var(--linha); }
+.form-control:focus { background: var(--superficie); border-color: var(--ciano); box-shadow: 0 0 0 0.2rem rgba(var(--ciano-rgb), 0.2); }
+.form-check-input:checked { background-color: var(--ciano); border-color: var(--ciano); }
 
-/* Destaque em cobre: chama atenção sem parecer erro */
-.text-warning-emphasis { color: var(--cobre) !important; }
+/* Topo e entrada */
+.topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.marca { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.15rem; color: var(--cobre); }
+.entrar { max-width: 340px; margin: 8vh auto 0; text-align: center; }
+.entrar form { text-align: left; }
+.marca-grande { font-size: 1.6rem; font-weight: 700; color: var(--cobre); margin: 0.75rem 0 1.75rem; }
 
-/* Logo da tela de login: anel metade madeira, metade ciano */
-.logo-anel {
-  width: 96px; height: 96px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 3px solid transparent;
-  background-image: linear-gradient(var(--grafite), var(--grafite)),
-    linear-gradient(90deg, var(--madeira-clara) 50%, var(--ciano) 50%);
-  background-origin: border-box; background-clip: padding-box, border-box;
-  box-shadow: 0 0 18px rgba(var(--ciano-rgb), 0.3);
-}
-
-/* Lista, fotos e andamento */
-#produtos tr { cursor: pointer; }
-#produtos tr.table-active td { font-weight: 500; }
-.table { --bs-table-bg: transparent; --bs-table-hover-bg: rgba(var(--ciano-rgb), 0.06); --bs-table-active-bg: rgba(var(--ciano-rgb), 0.1); }
-.foto-mini { width: 48px; height: 48px; object-fit: cover; }
-.foto-grande { width: 160px; height: 160px; object-fit: cover; }
-.foto-mini, .foto-grande { background: var(--grafite) !important; border-color: var(--borda) !important; }
-.sem-foto { object-fit: contain; padding: 10px; opacity: 0.5; }
-.etapas li { padding: 1px 0; }
-.etapas .icone { display: inline-block; width: 1.3em; text-align: center; font-weight: 700; }
-.list-group { --bs-list-group-bg: transparent; }
-pre { background: #141618; color: #c9d1d9; padding: 0.5rem; max-height: 300px; font-size: 0.8rem; border-radius: 4px; }
-
-/* Celular: menos margem, botões de ação na largura toda, campos sem zoom automático
-   do iPhone (fonte de 16px) e log que quebra linha em vez de rolar para o lado. */
-pre { white-space: pre-wrap; word-break: break-word; }
-@media (max-width: 575.98px) {
-  .card-body { padding: 0.9rem; }
-  h1.h4 { font-size: 1.15rem; }
-  .form-control, .form-control-sm { font-size: 16px; }
-  #bt-baixar, #pn-gerar .btn, #form-medir .btn, #form-produto .btn { width: 100%; }
-  #tela-produto .d-flex.flex-wrap > .text-center { width: 100%; }
-  .foto-grande { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; }
-  #tela-produto .text-center .form-text { max-width: none !important; }
-  #produtos td { padding-left: 0.35rem; padding-right: 0.35rem; }
-}
-
-/* Abas: Produtos · Buscar novos · Andamento. Fixas no alto ao rolar. */
-.abas {
-  display: flex; gap: 0.25rem; position: sticky; top: 0; z-index: 10;
-  background: var(--grafite); border-bottom: 1px solid var(--borda); padding-top: 0.25rem;
-}
+/* Abas */
+.abas { display: flex; position: sticky; top: 0; z-index: 10; background: var(--fundo); border-bottom: 1px solid var(--linha); }
 .abas a {
-  flex: 1 1 0; text-align: center; padding: 0.6rem 0.5rem; color: var(--bs-secondary-color);
-  text-decoration: none; border-bottom: 3px solid transparent; font-weight: 500; white-space: nowrap;
+  flex: 1 1 0; text-align: center; padding: 0.65rem 0.5rem; color: var(--bs-secondary-color);
+  text-decoration: none; border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap;
 }
 .abas a:hover { color: var(--bs-body-color); }
-.abas a.ativa { color: var(--ciano); border-bottom-color: var(--ciano); }
-.contador {
-  display: inline-block; min-width: 1.4em; padding: 0 0.35em; border-radius: 1em;
-  font-size: 0.75em; background: var(--borda); color: var(--bs-body-color);
-}
+.abas a.ativa { color: var(--bs-body-color); border-bottom-color: var(--ciano); }
+.contador { font-size: 0.8em; color: var(--bs-secondary-color); margin-left: 0.15rem; }
 .contador:empty { display: none; }
-.contador.ativo { background: var(--ciano); color: #0d1b1e; animation: pulsar 1.6s ease-in-out infinite; }
-@keyframes pulsar { 50% { opacity: 0.55; } }
+.contador.ativo { color: var(--ciano); animation: pulsar 1.6s ease-in-out infinite; }
+@keyframes pulsar { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .contador.ativo { animation: none; } }
 
-#produtos tr:focus-visible { outline: 2px solid var(--ciano); outline-offset: -2px; }
+/* Filtros: texto simples, o ativo sublinhado */
+.filtro { background: none; border: 0; padding: 0.2rem 0.5rem; color: var(--bs-secondary-color); font-size: 0.875rem; border-radius: 0.4rem; }
+.filtro:hover { color: var(--bs-body-color); }
+.filtro[aria-pressed="true"] { color: var(--bs-body-color); background: var(--superficie); }
 
-/* Caminho do produto: Encontrado → Ficha gerada → Peso e tempo reais → Pronto para anunciar */
-.passos { display: flex; list-style: none; padding: 0; margin: 0.75rem 0 1rem; counter-reset: passo; }
-.passo {
-  flex: 1 1 0; position: relative; text-align: center; font-size: 0.8rem;
-  color: var(--bs-secondary-color); padding-top: 2.1rem;
-}
-.passo::before { /* a linha entre os círculos */
-  content: ""; position: absolute; top: 0.85rem; left: -50%; width: 100%; height: 2px; background: var(--borda);
-}
-.passo:first-child::before { display: none; }
-.marca-passo {
-  position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1;
-  width: 1.8rem; height: 1.8rem; border-radius: 50%; line-height: 1.65rem; font-weight: 700;
-  border: 2px solid var(--borda); background: var(--grafite-2); color: var(--bs-secondary-color);
-}
-.passo.feito { color: var(--bs-body-color); }
-.passo.feito .marca-passo { background: #198754; border-color: #198754; color: #fff; }
-.passo.feito::before, .passo.agora::before, .passo.rodando::before, .passo.atencao::before { background: #198754; }
-.passo.agora, .passo.rodando { color: var(--ciano); font-weight: 600; }
-.passo.agora .marca-passo, .passo.rodando .marca-passo { border-color: var(--ciano); color: var(--ciano); box-shadow: 0 0 10px rgba(var(--ciano-rgb), 0.4); }
-.passo.atencao { color: var(--cobre); font-weight: 600; }
-.passo.atencao .marca-passo { border-color: var(--cobre); color: var(--cobre); }
+/* Lista: linhas separadas por um fio, sem caixa em volta */
+.lista { list-style: none; padding: 0; margin: 0; }
+.lista > li { border-bottom: 1px solid var(--linha); }
+.linha-produto { display: flex; align-items: center; gap: 0.85rem; padding: 0.7rem 0.25rem; cursor: pointer; border-radius: 0.4rem; }
+.linha-produto:hover { background: var(--superficie); }
+.linha-produto:focus-visible { outline: 2px solid var(--ciano); outline-offset: -2px; }
+.linha-produto .nome { font-weight: 500; }
+.linha-produto .seta { margin-left: auto; color: var(--bs-secondary-color); font-size: 1.2rem; padding-left: 0.5rem; }
+.vazio { color: var(--bs-secondary-color); padding: 1rem 0; border: 0 !important; }
 
-/* Próximo passo: um bloco só, com destaque */
-.proximo { border: 1px solid rgba(var(--ciano-rgb), 0.5); background: rgba(var(--ciano-rgb), 0.05); border-radius: 0.5rem; padding: 0.9rem 1rem; margin-bottom: 0.5rem; }
-.proximo.pronto { border-color: rgba(25, 135, 84, 0.7); background: rgba(25, 135, 84, 0.1); }
+/* Estado: um ponto colorido e o texto */
+.estado { font-size: 0.85rem; color: var(--bs-secondary-color); }
+.estado::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin-right: 0.4rem; background: currentColor; vertical-align: 0.05rem; }
+.estado.acao { color: var(--ciano); }
+.estado.ok { color: var(--verde); }
+.estado.atencao { color: var(--alerta); }
+.estado.parado { color: var(--bs-secondary-color); }
+
+/* Fotos */
+.foto-mini { width: 44px; height: 44px; object-fit: cover; border-radius: 0.4rem; background: var(--superficie); flex: none; }
+.foto-grande { width: 120px; height: 120px; object-fit: cover; border-radius: 0.6rem; background: var(--superficie); display: block; }
+.sem-foto { border: 1px dashed var(--linha); }
+.foto-troca:has(.sem-foto) span { inset: 0; display: flex; align-items: center; justify-content: center; opacity: 1; background: none; color: var(--bs-secondary-color); }
+.foto-troca { position: relative; cursor: pointer; flex: none; margin: 0; }
+.foto-troca span {
+  position: absolute; inset: auto 0 0 0; text-align: center; font-size: 0.72rem; padding: 0.2rem;
+  background: rgba(0, 0, 0, 0.6); color: #fff; border-radius: 0 0 0.6rem 0.6rem; opacity: 0; transition: opacity 0.15s;
+}
+.foto-troca:hover span, .foto-troca:focus-within span { opacity: 1; }
+@media (hover: none) { .foto-troca span { opacity: 1; } }
+
+/* Tela do produto */
+.voltar { display: inline-block; margin-bottom: 1rem; text-decoration: none; font-size: 0.9rem; color: var(--bs-secondary-color); }
+.voltar:hover { color: var(--bs-body-color); }
+.cabeca-produto { display: flex; gap: 1.25rem; align-items: flex-start; margin-bottom: 1.25rem; }
+.proximo { background: var(--superficie); border-left: 3px solid var(--ciano); border-radius: 0.4rem; padding: 0.85rem 1rem; margin-bottom: 0.75rem; }
+.proximo.pronto { border-left-color: var(--verde); }
 #pn-medir-dobra summary { cursor: pointer; color: var(--bs-secondary-color); }
-#pn-medir-dobra[open] summary { margin-bottom: 0.5rem; }
-#pn-medir:has(#pn-medir-dobra:not([hidden])) { border-style: dashed; background: none; }
+#pn-medir:has(#pn-medir-dobra:not([hidden])) { border-left-color: var(--linha); background: none; padding-left: 0; padding-top: 0; }
+.alerta { border-left: 3px solid #e05d5d; padding: 0.5rem 0.85rem; background: rgba(224, 93, 93, 0.08); border-radius: 0.4rem; font-size: 0.9rem; }
+.nota { color: var(--bs-secondary-color); font-size: 0.9rem; }
+.mais summary { cursor: pointer; color: var(--bs-secondary-color); }
+.mais summary:hover { color: var(--bs-body-color); }
+.mais dt { font-weight: 400; color: var(--bs-secondary-color); }
 
-/* Andamento: pedidos que terminaram ficam fechados */
-#pedidos summary { cursor: pointer; list-style: none; }
-#pedidos summary::-webkit-details-marker { display: none; }
-#pedidos summary::before { content: "▸"; color: var(--bs-secondary-color); margin-right: 0.25rem; }
-#pedidos details[open] > summary::before { content: "▾"; }
+/* Andamento */
+.lista-pedidos summary { cursor: pointer; list-style: none; padding: 0.65rem 0.25rem; }
+.lista-pedidos summary::-webkit-details-marker { display: none; }
+.lista-pedidos details > :not(summary) { margin-left: 0.25rem; }
+.lista-pedidos details { padding-bottom: 0.25rem; }
+.pedido-ativo { background: var(--superficie); border-left: 3px solid var(--ciano); border-radius: 0.4rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.etapas li { padding: 1px 0; }
+.etapas .icone { display: inline-block; width: 1.3em; text-align: center; font-weight: 700; }
+pre { background: #111315; color: #c9d1d9; padding: 0.5rem; max-height: 300px; font-size: 0.8rem; border-radius: 0.4rem; white-space: pre-wrap; word-break: break-word; }
 
+/* Celular: campos sem zoom automático do iPhone (16px) e ações na largura toda */
 @media (max-width: 575.98px) {
-  .abas a { font-size: 0.9rem; padding: 0.55rem 0.2rem; }
-  .passo { font-size: 0.7rem; }
-  .proximo .btn { width: 100%; }
+  .form-control, .form-control-sm { font-size: 16px; }
+  .cabeca-produto { gap: 0.9rem; }
+  .foto-grande { width: 88px; height: 88px; }
+  .proximo .btn, #form-garimpo > .btn { width: 100%; }
+  .abas a { font-size: 0.95rem; }
 }
