@@ -391,7 +391,6 @@ function preencherPorque(j) {
       const li = el("li");
       li.append(link(a.titulo, a.url), ` · ${reais(a.preco)}`);
       if (a.vendidos) li.append(` · ${a.vendidos}`);
-      if (a.injetado) li.append(" ", el("span", "injetado", "text-warning-emphasis"));
       ul.append(li);
     }
     corpo.append(ul);
