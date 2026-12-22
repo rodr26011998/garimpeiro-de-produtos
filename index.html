@@ -49,6 +49,14 @@
         <a href="#andamento" data-aba="andamento">Andamento <span id="n-andamento" class="contador ativo" hidden></span></a>
       </nav>
 
+      <!-- D34: em toda tela, de onde veio, onde está, o que está acontecendo e para onde ir -->
+      <div id="onde" class="onde" aria-live="polite">
+        <a id="onde-voltar" class="onde-voltar" hidden></a>
+        <div id="onde-trilha" class="onde-trilha"></div>
+        <div id="onde-agora" class="onde-agora"></div>
+        <nav id="onde-ir" class="onde-ir" aria-label="Para onde ir"></nav>
+      </div>
+
       <!-- Produtos: a lista -->
       <section id="tela-produtos">
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -60,8 +68,6 @@
 
       <!-- Produtos: um produto aberto -->
       <section id="tela-produto" hidden>
-        <a href="#produtos" class="voltar">← Produtos</a>
-
         <div class="cabeca-produto">
           <label class="foto-troca" title="Trocar a foto">
             <img id="pn-foto" class="foto-grande" alt="Foto do produto">
@@ -127,7 +133,6 @@
 
       <!-- Buscar -->
       <section id="tela-buscar" hidden>
-        <h2 class="h5 mb-1">Garimpar produtos</h2>
         <p class="small text-secondary mb-3">O agente acha o que já vende no Brasil e traz com ficha. Leva de 10 a 30 min por produto.</p>
         <form id="form-garimpo" style="max-width: 460px">
           <div class="mb-3"><label class="form-label" for="g-categoria">Categoria <span class="text-secondary small">(opcional)</span></label>

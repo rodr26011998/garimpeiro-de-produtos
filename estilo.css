@@ -146,3 +146,23 @@ pre { background: #111315; color: #c9d1d9; padding: 0.5rem; max-height: 300px; f
 .checagem .pendente .sinal { color: var(--bs-secondary-color); }
 .checagem .regra { color: var(--bs-secondary-color); display: block; }
 .provas a { word-break: break-word; }
+
+/* D34: orientação no alto de cada tela */
+.onde { margin-bottom: 1.25rem; }
+.onde-voltar { display: inline-block; font-size: 0.85rem; color: var(--bs-secondary-color); text-decoration: none; margin-bottom: 0.35rem; }
+.onde-voltar:hover { color: var(--bs-body-color); }
+.onde-trilha { font-size: 0.8rem; color: var(--bs-secondary-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.onde-trilha a { color: inherit; text-decoration: none; }
+.onde-trilha a:hover { color: var(--bs-body-color); }
+.onde-trilha b { color: var(--bs-body-color); font-weight: 600; }
+.onde-agora { font-size: 1rem; margin: 0.3rem 0 0.45rem; }
+.onde-agora .estado { font-size: 1rem; color: var(--bs-body-color); }
+.onde-agora .estado.acao::before { background: var(--ciano); }
+.onde-agora .estado.ok::before { background: var(--verde); }
+.onde-agora .estado.atencao::before { background: var(--alerta); }
+.onde-agora .estado.parado::before { background: var(--bs-secondary-color); }
+.onde-ir { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; font-size: 0.875rem; }
+.onde-ir::before { content: "Ir para:"; color: var(--bs-secondary-color); }
+.onde-ir a { text-decoration: none; }
+.onde-ir a:hover { text-decoration: underline; }
+.onde-ir:empty { display: none; }

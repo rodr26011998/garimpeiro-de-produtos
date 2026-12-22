@@ -20,6 +20,7 @@ let produtos = [];
 let pedidos = [];
 let selecionado = null; // id do produto aberto (#produto/<id>)
 let aba = "produtos"; // produtos | buscar | andamento
+let rotaAnterior = ""; // de onde a pessoa veio (D34): "produtos", "buscar", "andamento" ou "produto/<id>"
 let filtro = "ativos";
 let estado = null;
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
@@ -145,9 +146,15 @@ function irPara() {
   $("tela-buscar").hidden = aba !== "buscar";
   $("tela-andamento").hidden = aba !== "andamento";
   desenharPainel();
+  if (estado) desenharOnde();
 }
 const abrirProduto = (id) => { location.hash = `#produto/${id}`; };
-window.addEventListener("hashchange", () => { irPara(); window.scrollTo(0, 0); });
+const rotaDe = (hash) => (hash || "").replace(/^#/, "") || "produtos";
+window.addEventListener("hashchange", (ev) => {
+  rotaAnterior = rotaDe(new URL(ev.oldURL).hash);
+  irPara();
+  window.scrollTo(0, 0);
+});
 
 function sair() {
   if (token) fetch(api + "/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
@@ -178,6 +185,7 @@ async function atualizar() {
     desenharProdutos();
     desenharPainel();
     desenharPedidos(pedidos);
+    desenharOnde();
     ocupado = pedidos.some((p) => p.status === "fila" || p.status === "rodando");
     if (foraDoAr) { foraDoAr = false; avisar(""); } // voltou: tira o aviso
   } catch (err) { avisar(err.message); }
@@ -215,17 +223,21 @@ function desenharFiltros() {
     const b = el("button", rotulo, "filtro");
     b.type = "button";
     b.setAttribute("aria-pressed", String(chave === filtro));
-    b.onclick = () => { filtro = chave; desenharProdutos(); };
+    b.onclick = () => { filtro = chave; desenharProdutos(); desenharOnde(); };
     caixa.append(b);
   }
+}
+
+function listaFiltrada() {
+  const termo = $("busca").value.trim().toLowerCase();
+  return produtos.filter(FILTROS[filtro][1]).filter((p) =>
+    !termo || p.produto.toLowerCase().includes(termo) || p.codigo.startsWith(termo));
 }
 
 function desenharProdutos() {
   desenharFiltros();
   $("n-produtos").textContent = produtos.filter(FILTROS.ativos[1]).length || "";
-  const termo = $("busca").value.trim().toLowerCase();
-  const lista = produtos.filter(FILTROS[filtro][1]).filter((p) =>
-    !termo || p.produto.toLowerCase().includes(termo) || p.codigo.startsWith(termo));
+  const lista = listaFiltrada();
   const ul = $("produtos");
   ul.replaceChildren();
   if (!lista.length) {
@@ -260,7 +272,7 @@ function desenharPainel() {
   if (!p) return;
   $("pn-titulo").textContent = p.produto;
   if (p.kit) $("pn-titulo").append(" ", el("span", "KIT", "etiqueta"));
-  $("pn-sub").replaceChildren(estadoEl(situacao(p), "span"), `  ·  código ${p.codigo}`);
+  $("pn-sub").textContent = `código ${p.codigo}`; // o estado já está no alto da tela (D34)
   $("pn-foto").dataset.foto = p.id;
   mostrarFoto($("pn-foto"), p);
   $("pn-foto-acao").textContent = p.foto ? "trocar foto" : "adicionar foto";
@@ -564,15 +576,16 @@ function semAprovados(p) {
   return bloco.filter((l) => l.trim().startsWith("- ")).length;
 }
 
+// Títulos antigos, gravados antes de D32, ficam curtos na tela.
+const tituloPedido = (p) => p.descricao.replace(/^Garimpo completo \(Radar\) com meta de/, "Garimpo de")
+  .replace(/^Levar até o PDF: /, "Ficha: ").replace(/^Medição real \([^)]*\): /, "Peso e tempo: ");
+
 function topoPedido(p) {
   const n = semAprovados(p);
   const st = n ? ["nenhum aprovado", "atencao"] : STATUS_PEDIDO[p.status];
   const topo = el("div");
   const linha = el("div", null, "d-flex justify-content-between gap-2");
-  // Títulos antigos, gravados antes de D32, ficam curtos na tela.
-  const titulo = p.descricao.replace(/^Garimpo completo \(Radar\) com meta de/, "Garimpo de")
-    .replace(/^Levar até o PDF: /, "Ficha: ").replace(/^Medição real \([^)]*\): /, "Peso e tempo: ");
-  linha.append(el("span", titulo, "fw-medium text-break"), estadoEl(st, "span"));
+  linha.append(el("span", tituloPedido(p), "fw-medium text-break"), estadoEl(st, "span"));
   topo.append(linha);
   const quando = new Date(p.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   let extra = `${quando} · ${p.usuario}`;
@@ -597,7 +610,6 @@ function desenharPedidos(lista) {
 
   const caixa = $("pedidos-ativos");
   caixa.replaceChildren();
-  if (lista.length && !ativos.length) caixa.append(el("p", "Nada rodando agora.", "small text-secondary mb-0"));
   for (const p of ativos) {
     const bloco = el("div", null, "pedido-ativo");
     bloco.append(topoPedido(p));
@@ -619,6 +631,144 @@ function desenharPedidos(lista) {
     li.append(det);
     ul.append(li);
   }
+}
+
+// --- orientação (D34): de onde veio, onde está, o que está acontecendo, para onde ir ---
+const ativoPed = (p) => p.status === "fila" || p.status === "rodando";
+function desde(iso) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (min < 1) return "há menos de 1 min";
+  return min < 60 ? `há ${min} min` : `há ${Math.floor(min / 60)} h ${min % 60} min`;
+}
+// Em que ponto um pedido rodando está, numa frase.
+function etapaAtual(ped) {
+  if (ped.status === "fila") return "esperando a vez";
+  const { radar, produtos: itens } = lerEtapas(ped);
+  if (radar && radar.estado === "rodando") return "Radar procurando produtos";
+  for (const it of itens) {
+    const e = it.etapas.find((x) => x.estado === "rodando");
+    if (e) return it.nome ? `${it.nome}: ${e.nome.toLowerCase()}` : e.nome;
+  }
+  return radar && radar.estado === "feito" ? "avaliando os produtos encontrados" : "começando";
+}
+function frasePedido(ped) {
+  if (ped.status === "fila") return `Na fila: ${tituloPedido(ped)}. Começa quando o atual terminar.`;
+  return `Rodando: ${tituloPedido(ped)} · ${etapaAtual(ped)} · ${desde(ped.iniciado_em || ped.criado_em)}.`;
+}
+const ROTULO_ROTA = { produtos: "Produtos", buscar: "Buscar", andamento: "Andamento" };
+function rotuloRota(rota) {
+  const [tela, id] = rota.split("/");
+  if (tela === "produto") return produtos.find((x) => x.id === id)?.produto || "o produto";
+  return ROTULO_ROTA[tela] || "Produtos";
+}
+const linkIr = (texto, hash) => { const a = el("a", texto); a.href = hash; return a; };
+// Plural simples: "1 produto", "2 produtos".
+const n = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
+
+const FRASE_SITUACAO = {
+  "Gerando a ficha…": ["gerando a ficha", "gerando a ficha"],
+  "Gerar a ficha": ["sem ficha", "sem ficha"],
+  "Informar peso e tempo": ["esperando peso e tempo", "esperando peso e tempo"],
+  "Comprar a licença antes de vender": ["com licença a comprar", "com licença a comprar"],
+  "Conferir a licença": ["com licença a conferir", "com licença a conferir"],
+  "Pronto para anunciar": ["pronto para anunciar", "prontos para anunciar"],
+};
+
+function desenharOnde() {
+  const rota = rotaDe(location.hash);
+  const p = selecionado && produtos.find((x) => x.id === selecionado);
+  const rodando = pedidos.filter(ativoPed);
+  const atual = rodando.find((x) => x.status === "rodando") || rodando[0];
+  const ir = [];
+  let trilha = [];
+  let agora = ["", "parado"];
+
+  if (p) {
+    // De onde veio: a tela anterior; sem ela (link direto), a lista.
+    const lista = listaFiltrada();
+    const i = lista.findIndex((x) => x.id === p.id);
+    trilha = [["Produtos", "#produtos"], [p.produto]];
+    const ped = rodando.find((x) => x.produto_id === p.id);
+    const [rotulo, classe] = situacao(p);
+    if (ped) agora = [frasePedido(ped), "acao"];
+    else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}.`, "parado"];
+    else if (!p.tem_pdf) agora = ["Ainda sem ficha. Próximo passo: gerar a ficha (5 a 15 min).", classe];
+    else if (p.venda === "proibida") agora = ["Ficha pronta, mas a licença não permite vender: compre a licença antes de anunciar.", classe];
+    else if (!p.medido) agora = ["Ficha pronta. Próximo passo: informar o peso e o tempo reais de uma unidade.", classe];
+    else if (rotulo === "Conferir a licença") agora = ["Pronto, mas confira a licença antes de vender.", classe];
+    else agora = ["Pronto para anunciar: baixe a ficha e publique.", classe];
+    if (ped) ir.push(linkIr("Andamento deste pedido", "#andamento"));
+    const curto = (t) => (t.length > 28 ? t.slice(0, 27).trimEnd() + "…" : t);
+    if (i > 0) ir.push(linkIr(`← Anterior: ${curto(lista[i - 1].produto)}`, `#produto/${lista[i - 1].id}`));
+    if (i >= 0 && i < lista.length - 1) ir.push(linkIr(`Próximo: ${curto(lista[i + 1].produto)} →`, `#produto/${lista[i + 1].id}`));
+    ir.push(linkIr("Lista de produtos", "#produtos"));
+  } else if (aba === "produtos") {
+    trilha = [["Produtos"]];
+    const abertos = produtos.filter(FILTROS.ativos[1]);
+    if (!produtos.length) {
+      agora = ["Nenhum produto ainda. Comece em Buscar.", "parado"];
+    } else {
+      const grupos = {};
+      for (const x of abertos) { const r = situacao(x)[0]; grupos[r] = (grupos[r] || 0) + 1; }
+      const partes = Object.entries(FRASE_SITUACAO).filter(([r]) => grupos[r])
+        .map(([r, [um, varios]]) => `${grupos[r]} ${grupos[r] === 1 ? um : varios}`);
+      const mostrando = listaFiltrada().length;
+      agora = [`${n(abertos.length, "produto em aberto", "produtos em aberto")}${partes.length ? ": " + partes.join(", ") : ""}.`
+        + (filtro !== "ativos" || $("busca").value ? ` Mostrando ${mostrando}.` : ""),
+      grupos["Pronto para anunciar"] ? "ok" : abertos.length ? "acao" : "parado"];
+    }
+    ir.push(linkIr(produtos.length ? "Buscar mais produtos" : "Buscar produtos", "#buscar"));
+    ir.push(linkIr(rodando.length ? `Andamento (${rodando.length} rodando)` : "Andamento", "#andamento"));
+  } else if (aba === "buscar") {
+    trilha = [["Buscar"]];
+    const ia = estado.ia || {};
+    const motivo = estado.bloqueio_geracao || (ia.limite_atingido ? `a IA grátis parou; volta ${dataHora(ia.parado_ate)}` : "");
+    if (motivo) agora = [`Garimpar está parado: ${motivo}.`, "atencao"];
+    else if (atual) agora = [`${frasePedido(atual)} Um pedido novo entra na fila.`, "acao"];
+    else agora = ["Nada rodando: o garimpo começa assim que você pedir.", "parado"];
+    if (rodando.length) ir.push(linkIr(`Andamento (${rodando.length} rodando)`, "#andamento"));
+    else ir.push(linkIr("Andamento", "#andamento"));
+    ir.push(linkIr(`Produtos (${produtos.filter(FILTROS.ativos[1]).length} em aberto)`, "#produtos"));
+  } else {
+    trilha = [["Andamento"]];
+    const fila = rodando.filter((x) => x.status === "fila").length;
+    const ultimo = pedidos.find((x) => !ativoPed(x));
+    if (atual) {
+      agora = [frasePedido(atual) + (fila && atual.status === "rodando" ? ` Mais ${n(fila, "pedido", "pedidos")} na fila.` : ""), "acao"];
+    } else if (ultimo) {
+      const [txt, classe] = semAprovados(ultimo) ? ["nenhum aprovado", "atencao"] : STATUS_PEDIDO[ultimo.status];
+      agora = [`Nada rodando. Último: ${tituloPedido(ultimo)}, ${txt} ${dataHora(ultimo.terminado_em || ultimo.criado_em)}.`, classe];
+    } else {
+      agora = ["Nenhum pedido ainda.", "parado"];
+    }
+    // Produtos que o último pedido levou até a ficha: o próximo lugar natural.
+    if (ultimo && !atual) {
+      for (const it of lerEtapas(ultimo).produtos) {
+        const achado = it.nome && it.etapas[4]?.estado === "feito" && produtos.find((x) => x.produto === it.nome);
+        if (achado) ir.push(linkIr(`Ver ${achado.produto}`, `#produto/${achado.id}`));
+      }
+    }
+    ir.push(linkIr("Buscar novos", "#buscar"));
+    ir.push(linkIr("Produtos", "#produtos"));
+  }
+
+  // De onde veio
+  const veio = rotaAnterior && rotaAnterior !== rota ? rotaAnterior : p ? "produtos" : "";
+  $("onde-voltar").hidden = !veio;
+  if (veio) {
+    $("onde-voltar").textContent = `← Voltar para ${rotuloRota(veio)}`;
+    $("onde-voltar").href = `#${veio}`;
+  }
+  // Onde está
+  const t = $("onde-trilha");
+  t.replaceChildren(el("span", "Você está em "));
+  trilha.forEach(([texto, href], k) => {
+    if (k) t.append(" › ");
+    t.append(href ? linkIr(texto, href) : el("b", texto));
+  });
+  // O que está acontecendo e para onde ir
+  $("onde-agora").replaceChildren(estadoEl(agora, "span"));
+  $("onde-ir").replaceChildren(...ir);
 }
 
 async function pedir(corpo, sucesso) {
@@ -670,7 +820,7 @@ $("pn-arquivo").onchange = comErro(async (ev) => {
   await atualizar();
 });
 
-$("busca").oninput = () => desenharProdutos();
+$("busca").oninput = () => { desenharProdutos(); desenharOnde(); };
 
 $("form-login").onsubmit = comErro(async () => {
   if (!$("campo-servidor").hidden) {
