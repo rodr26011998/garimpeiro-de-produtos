@@ -14,20 +14,20 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <!-- D32: menos texto e menos enfeite. Cada tela tem uma ação principal; o resto fica
-       recolhido. Ver docs/web.md, "Princípios da página". -->
+  <!-- D32 e D63: cada tela tem uma ação principal; o resto fica dobrado, com a contagem à
+       vista. Ver docs/web.md, "Princípios da página". -->
   <div class="container pagina py-3 py-sm-4">
 
     <header class="topo" id="topo" hidden>
-      <span class="marca"><img src="icone.svg" alt="" width="32" height="32"> Garimpeiro</span>
-      <span class="quem"><span id="nome"></span>, <button id="sair" class="btn btn-link btn-sm p-0 align-baseline">sair</button></span>
+      <a class="marca" href="#produtos"><img src="icone.svg" alt="" width="40" height="40"> Garimpeiro</a>
+      <span class="quem"><a href="#guia" data-aba="guia">Guia</a> <span id="nome"></span> <button id="sair" class="btn btn-link btn-sm p-0 align-baseline">Sair</button></span>
     </header>
 
     <div id="mensagem" class="alert py-2" role="status" hidden></div>
 
     <!-- Entrar -->
     <section id="tela-login" class="entrar">
-      <img class="brasao" src="icone.svg" alt="" width="104" height="104">
+      <img class="brasao" src="icone.svg" alt="" width="136" height="136">
       <h1 class="marca-grande">Garimpeiro</h1>
       <p class="lema">Produtos que já vendem, prontos para imprimir.</p>
       <form id="form-login">
@@ -46,55 +46,51 @@
       <!-- Só aparece quando a IA grátis parou -->
       <div id="limite" class="alert alert-warning small py-2" role="status" hidden></div>
 
-      <nav class="abas mb-3" aria-label="Seções">
-        <a href="#produtos" data-aba="produtos">Produtos <span id="n-produtos" class="contador"></span></a>
-        <a href="#descartados" data-aba="descartados">Descartados <span id="n-descartados" class="contador"></span></a>
+      <nav class="abas" aria-label="Seções">
+        <a href="#produtos" data-aba="produtos">Produtos</a>
         <a href="#buscar" data-aba="buscar">Buscar</a>
-        <a href="#kits" data-aba="kits">Kits <span id="n-kits" class="contador"></span></a>
         <a href="#andamento" data-aba="andamento">Andamento <span id="n-andamento" class="contador ativo" hidden></span></a>
-        <a href="#guia" data-aba="guia">Guia</a>
       </nav>
 
-      <!-- D34: em toda tela, de onde veio, onde está, o que está acontecendo e para onde ir -->
-      <div id="onde" class="onde" aria-live="polite">
-        <a id="onde-voltar" class="onde-voltar" hidden></a>
-        <div id="onde-trilha" class="onde-trilha"></div>
-        <div id="onde-agora" class="onde-agora"></div>
-        <nav id="onde-ir" class="onde-ir" aria-label="Para onde ir"></nav>
-      </div>
+      <!-- D63: só aparece com pedido ativo, fora de Andamento -->
+      <p id="agora" class="agora" role="status" hidden><span id="agora-texto" class="estado"></span> <a href="#andamento">Acompanhar</a></p>
 
-      <!-- Produtos e Descartados (D56): a mesma lista, filtrada pela aba -->
+      <!-- Produtos (D63): em aberto, kits e descartados são filtros da mesma aba -->
+      <nav id="filtros" class="filtros" aria-label="Filtrar produtos">
+        <a href="#produtos" data-aba="produtos">Em aberto <span id="n-produtos" class="contador"></span></a>
+        <a href="#kits" data-aba="kits">Kits <span id="n-kits" class="contador"></span></a>
+        <a href="#descartados" data-aba="descartados">Descartados <span id="n-descartados" class="contador"></span></a>
+      </nav>
+
       <section id="tela-produtos">
-        <div class="ferramentas">
-          <input id="busca" class="form-control form-control-sm" type="search" placeholder="Procurar por nome ou código" aria-label="Procurar produto">
-        </div>
-        <ul id="produtos" class="lista"></ul>
+        <input id="busca" class="form-control form-control-sm mb-3" type="search" placeholder="Procurar por nome ou código" aria-label="Procurar produto">
+        <div id="lista-produtos"></div>
       </section>
 
-      <!-- Kits (D39): a lista. Aba própria entre Buscar e Andamento (D41) -->
+      <!-- Kits (D39): a lista -->
       <section id="tela-kits" hidden>
         <ul id="kits-lista" class="lista"></ul>
       </section>
 
-      <!-- Kits: um kit aberto (D39): 2 ou 3 produtos diferentes vendidos juntos -->
+      <!-- Um kit aberto (D39): 2 ou 3 produtos diferentes vendidos juntos -->
       <section id="tela-kit" hidden>
-        <h2 id="kt-titulo" class="h4 mb-1"></h2>
-        <div id="kt-sub" class="small text-secondary mb-3"></div>
-        <p id="kt-porque" class="mb-3"></p>
-        <section class="explica">
-          <h3 class="h6">Itens do kit</h3>
-          <ul id="kt-itens" class="checagem mb-0"></ul>
-        </section>
-        <section class="explica mt-3">
-          <h3 class="h6">Contas do kit</h3>
-          <dl id="kt-conta" class="row small mb-0"></dl>
-          <p id="kt-sem-conta" class="small text-secondary mb-0" hidden>As contas aparecem quando os itens aprovados
-            tiverem peso e tempo de impressão (depois da ficha de cada um).</p>
-        </section>
+        <nav class="volta"><a href="#kits">‹ Kits</a></nav>
+        <h1 id="kt-titulo" class="h4 mb-1"></h1>
+        <p id="kt-estado" class="mb-3"></p>
+        <p id="kt-porque" class="mb-4"></p>
+        <h2 class="h6">Itens do kit</h2>
+        <ul id="kt-itens" class="checagem mb-4"></ul>
+        <h2 class="h6">Contas do kit</h2>
+        <dl id="kt-conta" class="row small mb-0"></dl>
+        <p id="kt-sem-conta" class="small text-secondary mb-0" hidden>Aparecem quando os itens aprovados tiverem peso e tempo de impressão.</p>
       </section>
 
-      <!-- Produtos: um produto aberto -->
+      <!-- Um produto aberto -->
       <section id="tela-produto" hidden>
+        <nav class="volta">
+          <a id="pn-volta"></a>
+          <span><a id="pn-anterior">Anterior</a> <a id="pn-proximo">Próximo</a></span>
+        </nav>
         <div class="cabeca-produto">
           <label class="foto-troca" title="Trocar a foto">
             <img id="pn-foto" class="foto-grande" alt="Foto do produto">
@@ -102,110 +98,106 @@
             <input id="pn-arquivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           </label>
           <div class="corpo">
-            <h2 id="pn-titulo" class="h4 mb-1"></h2>
-            <div id="pn-sub" class="small text-secondary mb-1"></div>
-            <div id="pn-kit" class="small mb-3"></div>
-            <div class="d-flex flex-wrap gap-2">
-              <button id="bt-baixar" class="btn btn-primary btn-sm" hidden>Baixar ficha</button>
-              <a id="pn-modelo" class="btn btn-outline-light btn-sm" target="_blank" rel="noopener noreferrer" hidden>Modelo 3D ↗</a>
-              <button id="bt-parecidos" class="btn btn-outline-light btn-sm">Buscar parecidos</button>
-              <button id="bt-descartar" class="btn btn-outline-light btn-sm perigo">Descartar</button>
+            <h1 id="pn-titulo" class="h4 mb-1"></h1>
+            <div id="pn-forca" class="mb-1"></div>
+            <div id="pn-kit" class="small mb-1"></div>
+            <div class="acoes-produto">
+              <button id="bt-parecidos" class="btn btn-link btn-sm">Buscar parecidos</button>
+              <button id="bt-descartar" class="btn btn-link btn-sm perigo">Descartar</button>
             </div>
-            <div id="pn-foto-nota" class="form-text" hidden>Foto do autor do modelo. No anúncio, use a sua.</div>
           </div>
         </div>
 
-        <p id="pn-licenca" class="alerta" hidden>A licença deste modelo não permite vender. Compre a licença comercial antes de anunciar.</p>
-        <div id="pn-voltar" class="proximo" hidden>
-          <b>Descartado por engano?</b>
-          <button id="bt-voltar" class="btn btn-primary btn-sm">Desfazer descarte</button>
-        </div>
-
-        <!-- Próximo passo: só um aparece por vez -->
-        <div id="pn-gerando" class="proximo" hidden>
-          <b>Gerando a ficha…</b> <span class="text-secondary">5 a 15 min.</span>
-          <a href="#andamento" class="ms-1">Ver andamento</a>
-        </div>
-
-        <div id="pn-gerar" class="proximo" hidden>
-          <b id="pn-gerar-titulo">Próximo passo: gerar a ficha</b>
-          <button id="bt-gerar" class="btn btn-primary btn-sm">Gerar ficha</button>
+        <!-- Um bloco só: o que fazer agora. O conteúdo muda com a situação (desenharPasso) -->
+        <div id="pn-passo" class="proximo">
+          <h2 id="pn-passo-titulo"></h2>
+          <p id="pn-passo-texto"></p>
+          <p id="pn-licenca" class="alerta"></p>
+          <div id="pn-arquivos" class="botoes">
+            <a id="pn-modelo" class="btn btn-outline-light" target="_blank" rel="noopener noreferrer">Abrir modelo 3D</a>
+            <button id="bt-baixar" class="btn btn-outline-light">Baixar ficha</button>
+          </div>
+          <details id="pn-medir-dobra"><summary class="small">Corrigir peso e tempo</summary></details>
+          <form id="form-medir" class="medir">
+            <p>Depois de imprimir, informe quanto deu:</p>
+            <div><label class="form-label small" for="m-gramas">Peso (g)</label>
+              <input id="m-gramas" class="form-control" type="number" inputmode="decimal" step="0.1" min="0.1" required></div>
+            <div><label class="form-label small" for="m-horas">Horas</label>
+              <input id="m-horas" class="form-control" type="number" inputmode="numeric" step="1" min="0" max="199" placeholder="0"></div>
+            <div><label class="form-label small" for="m-minutos">Minutos</label>
+              <input id="m-minutos" class="form-control" type="number" inputmode="numeric" step="1" min="0" max="59" placeholder="0"></div>
+            <button class="btn btn-primary">Salvar</button>
+          </form>
+          <div class="botoes">
+            <button id="bt-gerar" class="btn btn-primary">Gerar ficha</button>
+            <button id="bt-voltar" class="btn btn-primary">Desfazer descarte</button>
+          </div>
           <div id="aviso-gerar" class="form-text" hidden></div>
         </div>
 
-        <div id="pn-medir" class="proximo" hidden>
-          <b id="pn-medir-titulo">Próximo passo: peso e tempo de uma unidade</b>
-          <details id="pn-medir-dobra"><summary class="small">Corrigir peso e tempo</summary></details>
-          <form id="form-medir" class="row g-2 align-items-end mt-1">
-            <div class="col-6 col-sm-3"><label class="form-label small" for="m-gramas">Gramas</label>
-              <input id="m-gramas" class="form-control form-control-sm" type="number" step="0.1" min="0.1" placeholder="18" required></div>
-            <div class="col-6 col-sm-3"><label class="form-label small" for="m-horas">Horas</label>
-              <input id="m-horas" class="form-control form-control-sm" type="number" step="0.05" min="0.05" placeholder="0.75" required></div>
-            <div class="col-12 col-sm-auto"><button class="btn btn-primary btn-sm">Salvar</button></div>
-            <div class="col-12 form-text mt-0">45 min = 0.75</div>
-          </form>
-        </div>
+        <p id="pn-descricao" class="descricao"></p>
 
-        <div id="pn-pronto" class="proximo pronto" hidden><b>Pronto para anunciar.</b></div>
-
-        <p id="pn-descricao" class="mt-3 mb-2"></p>
-        <div id="pn-kits" hidden>
-          <div class="small text-secondary">Variações</div>
-          <ul id="pn-kits-lista" class="mb-2 ps-3"></ul>
-        </div>
-        <section id="pn-porque" class="explica mt-3">
-          <h3 class="h6">Por que foi escolhido</h3>
-          <div id="pn-porque-corpo" class="small"></div>
+        <section id="pn-criterios" class="mb-4">
+          <h2 id="pn-criterios-titulo" class="h6">Por que foi escolhido</h2>
+          <ul id="pn-criterios-lista" class="checagem small mb-0"></ul>
         </section>
 
-        <details class="mais mt-3">
-          <summary class="small">Mais detalhes</summary>
-          <dl id="pn-dados" class="row small mb-0 mt-2"></dl>
-        </details>
+        <!-- Dobrados: só aparecem os que têm conteúdo, com a contagem no título -->
+        <div id="pn-dobras">
+          <details class="dobra" id="d-impressos"><summary>O que a loja imprimiu</summary><ul class="provas"></ul></details>
+          <details class="dobra" id="d-anuncios"><summary>Anúncios no Brasil</summary><p></p><ul class="provas"></ul></details>
+          <details class="dobra" id="d-modelos"><summary>Modelos 3D</summary><p></p><ul class="provas"></ul></details>
+          <details class="dobra" id="d-alta"><summary>Por que está em alta</summary><p></p><ul class="provas"></ul></details>
+          <details class="dobra" id="d-cuidados"><summary>Cuidados</summary><ul></ul></details>
+          <details class="dobra" id="d-variacoes"><summary>Variações para vender</summary><ul></ul></details>
+          <details class="dobra" id="d-dados"><summary>Outros dados</summary><dl id="pn-dados" class="row mb-0"></dl></details>
+        </div>
       </section>
 
       <!-- Buscar -->
       <section id="tela-buscar" hidden>
-        <!-- D61: um formulário só, aberto e opcional: tudo aqui direciona o garimpo -->
-        <form id="form-garimpo" class="form-estreito">
-          <p class="form-text mt-0 mb-3">Tudo é opcional. Em branco, o agente procura no foco da loja.</p>
-          <div id="g-base" class="base-busca mb-3" hidden>
+        <!-- D61: tudo opcional, tudo direciona o garimpo. D63: o que mais se usa à vista -->
+        <form id="form-garimpo" class="busca-grade">
+          <div id="g-base" class="base-busca inteiro" hidden>
             <span>Parecidos com <b id="g-base-nome"></b></span>
-            <button id="g-base-tirar" type="button" class="btn btn-link btn-sm p-0">tirar</button>
+            <button id="g-base-tirar" type="button" class="btn btn-link btn-sm p-0">Tirar</button>
           </div>
-          <div class="mb-3"><label class="form-label" for="g-ideia">O que você procura</label>
-            <input id="g-ideia" class="form-control" maxlength="120" placeholder="Gancho de fone para baixo da mesa" autocomplete="off"></div>
-          <div class="mb-3"><label class="form-label" for="g-uso">Para que serve</label>
-            <textarea id="g-uso" class="form-control" rows="2" maxlength="500"></textarea></div>
-          <div class="mb-3"><label class="form-label" for="g-palavras">Como o comprador procura</label>
-            <input id="g-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" autocomplete="off" aria-describedby="g-palavras-ajuda">
-            <div id="g-palavras-ajuda" class="form-text">Separe por vírgula.</div></div>
-          <div class="mb-3"><label class="form-label" for="g-links">Links de referência</label>
-            <textarea id="g-links" class="form-control" rows="2" placeholder="https://www.printables.com/model/..." aria-describedby="g-links-ajuda"></textarea>
-            <div id="g-links-ajuda" class="form-text">Anúncio ou modelo 3D. Até 3, um por linha.</div></div>
-          <div class="mb-3"><label class="form-label" for="g-stl">Arquivo STL</label>
-            <input id="g-stl" class="form-control" type="file" accept=".stl" aria-describedby="g-stl-ajuda">
-            <div id="g-stl-ajuda" class="form-text" aria-live="polite"></div></div>
-          <div class="mb-3"><label class="form-label" for="g-categoria">Categoria</label>
+          <div class="inteiro"><label class="form-label" for="g-ideia">O que você procura?</label>
+            <input id="g-ideia" class="form-control form-control-lg" maxlength="120" placeholder="Gancho de fone para baixo da mesa" autocomplete="off" aria-describedby="g-ideia-ajuda">
+            <div id="g-ideia-ajuda" class="form-text">Sem ideia ainda? Deixe em branco ou escolha só a categoria.</div></div>
+          <div><label class="form-label" for="g-categoria">Categoria</label>
             <input id="g-categoria" class="form-control" maxlength="150" placeholder="banheiro, pet, jardim" autocomplete="off" aria-describedby="g-categoria-ajuda g-previa">
             <div id="g-categoria-ajuda" class="form-text">Até 3, separadas por vírgula.</div></div>
-          <div class="mb-3">
-            <div class="d-flex flex-wrap align-items-end gap-3">
-              <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos produtos diferentes</label>
-                <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="1" required aria-describedby="g-qtd-ajuda g-previa"></div>
-              <div class="form-check form-switch mb-2">
+          <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos produtos diferentes</label>
+            <div class="qtd-linha">
+              <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="1" required aria-describedby="g-qtd-ajuda g-previa">
+              <div class="form-check form-switch mb-0">
                 <input id="g-kits" class="form-check-input" type="checkbox" role="switch">
                 <label class="form-check-label" for="g-kits">Montar kits</label>
               </div>
             </div>
-            <div id="g-qtd-ajuda" class="form-text"></div>
-            <div id="g-previa" class="form-text" aria-live="polite"></div>
+            <div id="g-qtd-ajuda" class="form-text"></div></div>
+          <div><label class="form-label" for="g-links">Links de referência</label>
+            <textarea id="g-links" class="form-control" rows="2" placeholder="Anúncio ou modelo 3D" aria-describedby="g-links-ajuda"></textarea>
+            <div id="g-links-ajuda" class="form-text">Até 3, um por linha.</div></div>
+          <div><label class="form-label" for="g-stl">Arquivo STL</label>
+            <input id="g-stl" class="form-control" type="file" accept=".stl" aria-describedby="g-stl-ajuda">
+            <div id="g-stl-ajuda" class="form-text" aria-live="polite"></div></div>
+          <details id="g-mais" class="dobra inteiro">
+            <summary>Detalhar a ideia</summary>
+            <div class="mb-3"><label class="form-label" for="g-uso">Para que serve</label>
+              <textarea id="g-uso" class="form-control" rows="2" maxlength="500"></textarea></div>
+            <div class="mb-3"><label class="form-label" for="g-palavras">Como o comprador procura</label>
+              <input id="g-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" autocomplete="off" aria-describedby="g-palavras-ajuda">
+              <div id="g-palavras-ajuda" class="form-text">Separe por vírgula.</div></div>
+            <button id="bt-cadastrar" type="button" class="btn btn-outline-light btn-sm">Só cadastrar esta ideia</button>
+            <div class="form-text">Entra em Produtos sem garimpar.</div>
+          </details>
+          <div class="inteiro">
+            <div id="g-previa" class="form-text mb-2" aria-live="polite"></div>
+            <button id="bt-garimpar" class="btn btn-primary btn-lg">Garimpar</button>
+            <div id="aviso-garimpo" class="form-text" hidden></div>
           </div>
-          <div class="d-flex flex-wrap gap-2">
-            <button id="bt-garimpar" class="btn btn-primary">Garimpar</button>
-            <button id="bt-cadastrar" type="button" class="btn btn-outline-light">Só cadastrar esta ideia</button>
-          </div>
-          <div id="aviso-garimpo" class="form-text" hidden></div>
         </form>
       </section>
 
@@ -213,19 +205,19 @@
       <section id="tela-andamento" hidden>
         <div id="pedidos-ativos"></div>
         <div id="bloco-anteriores" hidden>
-          <h2 class="h6 mt-4 mb-2">Anteriores</h2>
+          <h2 class="h6 mt-4 mb-2">Terminados</h2>
           <ul id="pedidos" class="lista lista-pedidos"></ul>
         </div>
-        <p id="sem-pedidos" class="text-secondary small" hidden>Nenhum pedido ainda.</p>
+        <p id="sem-pedidos" class="vazio" hidden>Nenhum pedido ainda. Comece em <a href="#buscar">Buscar</a>.</p>
       </section>
 
       <!-- Guia (D53): tudo o que explica o Garimpeiro fica aqui; as outras abas têm só ação e
            estado. Fontes, foco e critérios vêm da API (config.toml), o resto é texto fixo. -->
       <section id="tela-guia" class="guia" hidden>
-        <section class="explica">
-          <h3 class="h6">Como funciona</h3>
+        <details class="dobra" open>
+          <summary>Como funciona</summary>
           <ol class="small mb-0">
-            <li><b>Garimpar</b> (aba <a href="#buscar">Buscar</a>): o agente pesquisa o que está em alta e o que já
+            <li><b>Garimpar</b> (em <a href="#buscar">Buscar</a>): o agente pesquisa o que está em alta e o que já
               vende no Brasil e traz os candidatos. Leva de 10 a 30 min por produto.</li>
             <li><b>Procura no Brasil</b>: mede a procura e os preços dos concorrentes no Mercado Livre e na Shopee.
               Quem aprova ou descarta são os critérios de venda, calculados por código, não pela IA.</li>
@@ -234,17 +226,16 @@
             <li><b>Custo</b>: filamento, tempo de máquina, taxas do marketplace e margem, calculados por código.</li>
             <li><b>Anúncio e ficha</b>: título, descrição e avisos para publicar, tudo num PDF. Gerar a ficha de um
               produto leva de 5 a 15 min.</li>
-            <li><b>Peso e tempo</b>: imprima uma unidade e informe os gramas e as horas reais (45 min = 0.75). O
-              custo e a margem passam a usar esses números.</li>
+            <li><b>Peso e tempo</b>: imprima uma unidade e informe o peso e o tempo reais. O custo e a margem passam a usar esses números.</li>
           </ol>
-        </section>
+        </details>
 
-        <section class="explica mt-3">
-          <h3 class="h6">De onde vêm os produtos</h3>
+        <details class="dobra">
+          <summary>De onde vêm os produtos</summary>
           <p class="small mb-2">O agente junta dados do dia, vindos de APIs oficiais, com uma pesquisa na web feita
             pela IA (Gemini, plano grátis, com buscas pela Tavily). Situação de cada fonte agora:</p>
           <ul id="guia-fontes" class="checagem small mb-2"></ul>
-          <h4>Quanto vale cada sinal</h4>
+          <h2 class="h6">Quanto vale cada sinal</h2>
           <ul class="small mb-0">
             <li>Procura no Brasil (buscas em alta, anúncios com "+100 vendidos") vale mais que repercussão lá fora.
               Um produto que aparece em mais de uma fonte é um sinal forte.</li>
@@ -260,10 +251,10 @@
           </ul>
           <p class="small text-secondary mt-2 mb-0">Fora do garimpo: Reddit, TikTok, Instagram, Google Trends,
             MakerWorld e Cults3D (sem API grátis, ou bloqueiam a leitura automática).</p>
-        </section>
+        </details>
 
-        <section class="explica mt-3">
-          <h3 class="h6">O que faz um bom candidato</h3>
+        <details class="dobra">
+          <summary>O que faz um bom candidato</summary>
           <ul class="small mb-2">
             <li>Tem uma razão para ser comprado de uma loja de impressão 3D: personalização, compatibilidade com um
               aparelho específico, tamanho sob medida ou um nicho que quase ninguém vende pronto.</li>
@@ -275,19 +266,19 @@
           </ul>
           <p class="small mb-0">O agente evita armas, marcas e personagens licenciados e itens que exigem
             certificação. Em cozinha e mesa, prefere peças que não encostam no alimento.</p>
-        </section>
+        </details>
 
-        <section class="explica mt-3">
-          <h3 class="h6">Critérios de venda</h3>
+        <details class="dobra">
+          <summary>Critérios de venda</summary>
           <p class="small text-secondary mb-2">Todo produto garimpado passa por estes critérios. Se falhar em um,
-            é descartado, e o motivo aparece na aba Descartados e em Andamento. Os critérios
+            é descartado, e o motivo aparece em Produtos, no filtro Descartados. Os critérios
             <span id="crit-demanda"></span> são conferidos quando o agente mede a procura no Brasil; os outros,
             depois de calcular o custo. Na tela de cada produto, "Por que foi escolhido" mostra o resultado de cada um.</p>
           <ol id="criterios" class="criterios small mb-0"></ol>
-        </section>
+        </details>
 
-        <section class="explica mt-3">
-          <h3 class="h6">Buscar</h3>
+        <details class="dobra">
+          <summary>Buscar</summary>
           <ul class="small mb-0">
             <li><b>Tudo em branco</b>: o agente procura no foco do garimpo<span id="guia-foco"></span>.</li>
             <li><b>Com uma ideia ou um link</b>: o agente deixa o foco de lado e procura naquela direção. O link pode
@@ -295,8 +286,8 @@
             <li><b>Arquivo STL</b>: o agente usa as medidas e o volume, não enxerga a forma. Por isso, preencha
               também "O que você procura". O arquivo não sai do seu computador.</li>
             <li><b>Buscar parecidos</b>: na tela de um produto, abre a busca com ele de referência.</li>
-            <li><b>Usar na busca</b>: ao lado de cada anúncio e modelo citado no produto, leva o link e o título para cá.</li>
-            <li><b>Imprimi este</b>: marque o anúncio ou o modelo que virou peça. As vendas da loja nessa linha passam a contar para o produto.</li>
+            <li><b>Usar na busca</b>: em "Anúncios no Brasil" e "Modelos 3D" de um produto, leva o link e o título para cá.</li>
+            <li><b>Imprimi este</b>: nas mesmas listas, marque o que virou peça. As vendas da loja nessa linha passam a contar para o produto.</li>
             <li><b>Quantos produtos diferentes</b>: são produtos diferentes entre si, não variações do mesmo.</li>
             <li><b>Mais de uma categoria</b>: separe com vírgula, até 3. Cada uma vira uma busca separada; no máximo
               <span id="guia-max"></span> produtos ou <span id="guia-max-kits"></span> kits por vez, somando todas.</li>
@@ -306,37 +297,37 @@
             <li><b>Um garimpo por vez</b>: enquanto um roda ou espera na fila, não dá para pedir outro. Gerar a
               ficha de um produto continua liberado.</li>
             <li>Conteúdo adulto (+18), armas e drogas são recusados. Em Categoria, só nomes de categoria.</li>
-            <li><b>Só cadastrar esta ideia</b>: registra o produto sem garimpar. Ele fica sem pesquisa até você gerar a ficha.</li>
+            <li><b>Só cadastrar esta ideia</b> (em "Detalhar a ideia"): registra o produto sem garimpar. Ele fica sem pesquisa até você gerar a ficha.</li>
           </ul>
-        </section>
+        </details>
 
-        <section class="explica mt-3">
-          <h3 class="h6">Kits</h3>
+        <details class="dobra">
+          <summary>Kits</summary>
           <p class="small mb-2">Um kit junta <b>2 ou 3 produtos diferentes</b> que o cliente usa juntos, vendidos
             num anúncio só (ex.: bancada do banheiro: porta-escova, saboneteira e porta-cotonete). Para pedir, ligue
             "Montar kits" em Buscar; desligado, vêm produtos avulsos, um por anúncio.</p>
           <ul class="small mb-0">
-            <li>Na aba <a href="#kits">Kits</a>: cada kit com os itens, por que vendem juntos e as contas somadas
+            <li>Em Produtos, no filtro <a href="#kits">Kits</a>: cada kit com os itens, por que vendem juntos e as contas somadas
               (tempo, custo, preço de referência e margem).</li>
-            <li>Cada item também aparece sozinho em Produtos, com a etiqueta <span class="etiqueta">kit</span> e a
+            <li>Cada item também aparece sozinho em Produtos, com a marca "kit" e a
               própria ficha. Ele passa sozinho pelos critérios de venda; o kit fecha com pelo menos 2 itens aprovados.</li>
             <li>As contas do kit aparecem quando os itens aprovados tiverem peso e tempo de impressão.</li>
           </ul>
-        </section>
+        </details>
 
-        <section class="explica mt-3">
-          <h3 class="h6">Situação de cada produto</h3>
+        <details class="dobra">
+          <summary>Situação de cada produto</summary>
           <dl class="row small mb-0">
-            <dt class="col-sm-4">Gerar a ficha</dt><dd class="col-sm-8">Ainda sem PDF. O próximo passo é gerar a ficha.</dd>
+            <dt class="col-sm-4">Falta gerar a ficha</dt><dd class="col-sm-8">Ainda sem PDF. O próximo passo é gerar a ficha.</dd>
             <dt class="col-sm-4">Gerando a ficha</dt><dd class="col-sm-8">O agente está trabalhando; acompanhe em Andamento.</dd>
             <dt class="col-sm-4">Esperando a IA grátis</dt><dd class="col-sm-8">A cota do dia acabou; o pedido volta sozinho.</dd>
-            <dt class="col-sm-4">Informar peso e tempo</dt><dd class="col-sm-8">Ficha pronta; falta medir uma unidade impressa.</dd>
+            <dt class="col-sm-4">Falta imprimir uma unidade</dt><dd class="col-sm-8">Ficha pronta; imprima uma unidade e informe o peso e o tempo.</dd>
             <dt class="col-sm-4">Comprar a licença</dt><dd class="col-sm-8">A licença do modelo não permite vender: compre a licença comercial antes de anunciar.</dd>
             <dt class="col-sm-4">Conferir a licença</dt><dd class="col-sm-8">O agente não conseguiu confirmar a licença; leia a página do modelo.</dd>
             <dt class="col-sm-4">Pronto para anunciar</dt><dd class="col-sm-8">Baixe a ficha e publique.</dd>
-            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Fica na aba Descartados: não passou num critério de venda, ou sobrou do garimpo (o agente analisou só os de nota maior). O motivo aparece no produto, com o botão "Seguir com a análise" para medir a força de venda e procurar o modelo 3D mesmo assim. O que você descartou à mão volta com "Desfazer descarte".</dd>
+            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Fica em Produtos, no filtro Descartados: não passou num critério de venda, ou sobrou do garimpo (o agente analisou só os de nota maior). O motivo aparece no produto, com o botão "Seguir com a análise" para medir a força de venda e procurar o modelo 3D mesmo assim. O que você descartou à mão volta com "Desfazer descarte".</dd>
           </dl>
-        </section>
+        </details>
       </section>
     </div>
   </div>
