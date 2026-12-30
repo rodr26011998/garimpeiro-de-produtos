@@ -1,5 +1,5 @@
 /* Garimpeiro (D32, D44). Desenho de garimpo: fundo de pedra de rio molhada, texto quartzo,
-   uma cor de ação (ciano, a gema do elmo do anão) só para ação e estado, cobre só na marca.
+   uma cor de ação (ciano) só para ação e estado, cobre só na marca.
    Hierarquia por tamanho, peso e largura da letra: Barlow no texto, Barlow Semi Condensed
    em títulos, abas e números, como placa de equipamento. A ousadia fica num lugar só: a
    leitura da força de venda. Nada de estilo inline (a CSP não aceita, D43). */
@@ -90,7 +90,10 @@ p, li { max-width: 70ch; }
   --bs-btn-hover-bg: var(--leito-forte); --bs-btn-hover-color: var(--quartzo); --bs-btn-hover-border-color: var(--cascalho);
   --bs-btn-active-bg: var(--leito-forte); --bs-btn-active-color: var(--quartzo);
 }
+.btn-outline-light.perigo { --bs-btn-hover-color: var(--ferrugem); --bs-btn-hover-border-color: var(--ferrugem); color: var(--cascalho); }
+.btn-outline-light.perigo:hover { color: var(--ferrugem); }
 .btn-link { color: var(--cascalho); text-decoration: none; }
+.alert .btn-link { color: var(--gema); }
 .btn-link:hover { color: var(--quartzo); }
 
 /* Campos */
@@ -105,6 +108,8 @@ p, li { max-width: 70ch; }
 .form-check-input:focus { border-color: var(--gema); box-shadow: 0 0 0 3px rgba(var(--gema-rgb), 0.18); }
 .campo-curto { width: 6rem; }
 .form-estreito { max-width: 30rem; }
+.form-control[type="file"]::file-selector-button { background: var(--leito-forte); color: var(--quartzo); }
+.base-busca { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; background: var(--leito); border-left: 3px solid var(--gema); border-radius: var(--r-controle); padding: 0.5rem 0.9rem; }
 
 /* Mensagens */
 .alert { border-radius: var(--r-controle); border-width: 0 0 0 3px; font-size: var(--t-2); }
@@ -218,6 +223,8 @@ p, li { max-width: 70ch; }
 .checagem .pendente .sinal { color: var(--cascalho); }
 .checagem .regra { color: var(--cascalho); display: block; }
 .provas a { word-break: break-word; }
+.acoes-ref { display: flex; gap: 1rem; font-size: var(--t-1); }
+.acoes-ref .btn { font-size: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
 
 /* Andamento */
 .lista-pedidos summary { cursor: pointer; list-style: none; padding: 0.7rem 0.35rem; }
@@ -254,7 +261,7 @@ pre { background: #0c1010; color: #c4ccca; padding: 0.6rem; max-height: 300px; f
   .form-control, .form-control-sm { font-size: 16px; }
   .cabeca-produto { gap: 0.9rem; }
   .foto-grande { width: 92px; height: 92px; }
-  .proximo .btn, #form-garimpo > .btn { width: 100%; padding-top: 0.55rem; padding-bottom: 0.55rem; }
+  .proximo .btn, #form-garimpo .btn:not(.btn-link) { width: 100%; padding-top: 0.55rem; padding-bottom: 0.55rem; }
   .abas {
     position: fixed; top: auto; bottom: 0; left: 0; right: 0; border-bottom: 0; border-top: 1px solid var(--veio);
     padding-bottom: env(safe-area-inset-bottom); background: rgba(18, 23, 23, 0.96);

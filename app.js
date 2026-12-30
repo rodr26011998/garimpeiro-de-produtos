@@ -24,6 +24,8 @@ let kitAberto = null; // id do kit aberto (#kit/<id>)
 let aba = "produtos"; // produtos | descartados | buscar | kits | andamento | guia
 let rotaAnterior = ""; // de onde a pessoa veio (D34): "produtos", "buscar", "andamento" ou "produto/<id>"
 let estado = null;
+let base = null; // D61: { id, nome } do produto usado como referência em "Buscar parecidos"
+let peca = null; // D61: medidas do STL escolhido, lidas aqui no navegador
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
 const detalhes = {}; // id -> { versao, dados }: a justificativa, pedida ao abrir o produto (D33)
 
@@ -39,13 +41,21 @@ const STATUS_PEDIDO = {
 const VENDA = { permitida: "pode vender", proibida: "não pode vender", verificar: "conferir a licença" };
 
 // --- utilidades -------------------------------------------------------------
-function avisar(texto, tipo = "danger") {
+let avisoAtual = 0;
+// acao: [rótulo, função], um botão dentro do aviso (ex.: Desfazer)
+function avisar(texto, tipo = "danger", acao = null) {
   const m = $("mensagem");
+  const este = ++avisoAtual;
   m.hidden = !texto;
   m.textContent = texto || "";
   m.className = `alert alert-${tipo} py-2`;
+  if (acao) {
+    const b = el("button", acao[0], "btn btn-link btn-sm p-0 ms-2 align-baseline");
+    b.onclick = comErro(acao[1]);
+    m.append(b);
+  }
   // Aviso de sucesso some sozinho; erro fica até a próxima ação.
-  if (texto && tipo !== "danger") setTimeout(() => { if (m.textContent === texto) avisar(""); }, 5000);
+  if (texto && tipo !== "danger") setTimeout(() => { if (este === avisoAtual) avisar(""); }, acao ? 12000 : 5000);
 }
 // Lê o endereço publicado em servidor.json ("" se faltar ou for inválido).
 async function lerServidor() {
@@ -90,7 +100,9 @@ function el(tag, texto, classe) {
   return e;
 }
 const reais = (v) => "R$ " + Number(v).toFixed(2).replace(".", ",");
-const comErro = (fn) => (ev) => { ev?.preventDefault?.(); fn(ev).catch((e) => avisar(e.message)); };
+const comErro = (fn) => (ev) => { ev?.preventDefault?.(); fn(ev).catch(mostrarErro); };
+// O aviso fica no alto: quem clicou no fim de um formulário precisa vê-lo.
+const mostrarErro = (e) => { avisar(e.message); $("mensagem").scrollIntoView({ block: "center" }); };
 const linkSeguro = (url) => (/^https?:\/\//i.test(url || "") ? url : "");
 
 // Põe a foto do produto num <img>; sem foto, o ícone apagado.
@@ -110,7 +122,11 @@ function mostrarFoto(img, p) {
 }
 
 // Onde o produto está, numa frase só: [texto, classe do ponto].
-const descartado = (p) => p.status === "descartada" && !p.tem_pdf;
+// D61: o descarte à mão vale mesmo com a ficha pronta.
+const descartado = (p) => p.status === "descartada" && (!p.tem_pdf || p.descarte_manual);
+const fraseDescarte = (p) => (p.descarte_manual
+  ? `D${(p.motivo_descarte || "descartado à mão").slice(1)}.`
+  : `Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Dá para seguir com a análise (força de venda e modelo 3D).`);
 function situacao(p) {
   if (p.pedido_ativo && pedidos.some((x) => x.produto_id === p.id && x.status === "aguardando")) {
     return ["Esperando a IA grátis (volta sozinho)", "atencao"];
@@ -201,6 +217,7 @@ async function atualizar() {
     pedidos = ped;
     kits = ks;
     $("nome").textContent = e.nome;
+    if (selecionado) irPara(); // o produto aberto pode ter mudado de aba (descarte)
     desenharLimite();
     desenharBloqueio();
     desenharGuia();
@@ -240,7 +257,7 @@ function desenharBloqueio() {
   $("aviso-garimpo").textContent = motivoGarimpo;
   $("aviso-garimpo").hidden = !motivoGarimpo;
   $("bt-gerar").disabled = Boolean(motivo);
-  for (const campo of $("form-garimpo").querySelectorAll("input, button")) campo.disabled = Boolean(motivoGarimpo);
+  $("bt-garimpar").disabled = Boolean(motivoGarimpo); // os campos e o cadastro seguem livres (D61)
 }
 
 function listaFiltrada(dosDescartados = aba === "descartados") {
@@ -302,26 +319,27 @@ function desenharPainel() {
   $("pn-foto").dataset.foto = p.id;
   mostrarFoto($("pn-foto"), p);
   $("pn-foto-acao").textContent = p.foto ? "trocar foto" : "adicionar foto";
+  $("pn-foto-nota").hidden = !p.foto_do_modelo;
   $("bt-baixar").hidden = !p.tem_pdf;
   const url = linkSeguro(p.modelo_url);
   $("pn-modelo").hidden = !url;
   if (url) { $("pn-modelo").href = url; $("pn-modelo").title = p.modelo || "Modelo 3D"; }
 
-  $("pn-licenca").hidden = !p.tem_pdf || p.venda !== "proibida";
-  $("pn-descartado").hidden = true; // a faixa do alto já diz (D34)
-  $("pn-descartado").textContent = descartado(p)
-    ? `Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Ainda dá para seguir com a análise.`
-    : "";
+  const fora = descartado(p);
+  $("bt-descartar").hidden = fora || p.pedido_ativo;
+  $("pn-licenca").hidden = fora || !p.tem_pdf || p.venda !== "proibida";
 
-  // Próximo passo: um bloco só
+  // Próximo passo: um bloco só. O motivo do descarte está na faixa do alto (D34).
+  const manual = fora && p.descarte_manual;
+  $("pn-voltar").hidden = !manual || p.pedido_ativo;
   $("pn-gerando").hidden = !p.pedido_ativo;
-  $("pn-gerar").hidden = p.pedido_ativo || p.tem_pdf;
+  $("pn-gerar").hidden = p.pedido_ativo || p.tem_pdf || manual;
   $("pn-gerar-titulo").textContent = descartado(p)
     ? "Quer este mesmo assim?"
     : "Próximo passo: gerar a ficha";
   $("bt-gerar").textContent = descartado(p) ? "Seguir com a análise" : "Gerar ficha";
-  $("pn-medir").hidden = p.pedido_ativo || !p.tem_pdf;
-  $("pn-pronto").hidden = p.pedido_ativo || !p.tem_pdf || !p.medido;
+  $("pn-medir").hidden = p.pedido_ativo || !p.tem_pdf || fora;
+  $("pn-pronto").hidden = p.pedido_ativo || !p.tem_pdf || !p.medido || fora;
   // Já medido: o formulário fica dobrado em "Corrigir peso e tempo".
   $("pn-medir-titulo").hidden = Boolean(p.medido);
   $("pn-medir-dobra").hidden = !p.medido;
@@ -449,10 +467,56 @@ function link(texto, url) {
   return a;
 }
 
+// D62: ao lado de cada anúncio e modelo citado. Muitas páginas bloqueiam a leitura do link,
+// então o título vai junto, em "O que você procura".
+function acoesReferencia(r) {
+  const caixa = el("span", null, "acoes-ref");
+  if (!r.url) return caixa;
+  const botao = (texto, fn) => {
+    const b = el("button", texto, "btn btn-link btn-sm p-0");
+    b.type = "button";
+    b.setAttribute("aria-label", `${texto}: ${r.titulo}`);
+    b.onclick = comErro(fn);
+    caixa.append(b);
+  };
+  if (r.impresso) caixa.append(el("span", "✓ impresso", "text-success"));
+  else botao("Imprimi este", () => marcarImpresso(r, true));
+  botao("Usar na busca", async () => usarNaBusca(r));
+  return caixa;
+}
+async function marcarImpresso(r, impresso) {
+  await postar(`/api/produtos/${selecionado}/impresso`, { url: r.url, impresso });
+  avisar(impresso ? `Marcado como impresso: ${r.titulo}.` : "Desmarcado.", "success");
+  await atualizar();
+}
+function usarNaBusca(r) {
+  const url = r.url.length > 300 ? r.url.split("?")[0] : r.url;
+  const links = separar($("g-links").value, /[\s,]+/);
+  if (!links.includes(url)) {
+    if (links.length >= 3) throw new Error("A busca já tem 3 links de referência. Tire um em Buscar.");
+    $("g-links").value = [...links, url].join("\n");
+  }
+  if (!$("g-ideia").value.trim()) $("g-ideia").value = r.titulo.slice(0, 120);
+  location.hash = "#buscar";
+}
+
 function preencherPorque(j) {
   const corpo = $("pn-porque-corpo");
   corpo.replaceChildren();
   const titulo = (t) => corpo.append(el("h4", t));
+  if (j.impressos.length) {
+    titulo("O que a loja imprimiu");
+    const ul = el("ul", null, "provas mb-3");
+    for (const r of j.impressos) {
+      const li = el("li");
+      const tirar = el("button", "desmarcar", "btn btn-link btn-sm p-0 ms-2 align-baseline");
+      tirar.setAttribute("aria-label", `desmarcar: ${r.titulo}`);
+      tirar.onclick = comErro(() => marcarImpresso(r, false));
+      li.append(link(r.titulo, r.url), tirar);
+      ul.append(li);
+    }
+    corpo.append(ul);
+  }
   if (j.motivo_em_alta) {
     const par = el("p", null, "mb-0");
     par.append(el("b", "Por que está em alta: "), j.motivo_em_alta);
@@ -485,6 +549,7 @@ function preencherPorque(j) {
       const li = el("li");
       li.append(link(a.titulo, a.url), `, ${reais(a.preco)}`);
       if (a.vendidos) li.append(`, ${a.vendidos}`);
+      li.append(acoesReferencia(a));
       ul.append(li);
     }
     corpo.append(ul);
@@ -503,6 +568,16 @@ function preencherPorque(j) {
   if (j.justificativa_modelo) {
     titulo("Por que este modelo 3D");
     corpo.append(el("p", j.justificativa_modelo, "mb-0"));
+  }
+  if (j.modelos.length) {
+    titulo("Modelos 3D encontrados");
+    const ul = el("ul", null, "provas mb-0");
+    for (const m of j.modelos) {
+      const li = el("li");
+      li.append(link(m.titulo, m.url), `, ${m.plataforma}, ${VENDA[m.venda] || m.venda}`, acoesReferencia(m));
+      ul.append(li);
+    }
+    corpo.append(ul);
   }
   if (j.alertas.length) {
     titulo("Cuidados");
@@ -592,10 +667,101 @@ $("g-qtd").oninput = desenharPrevia;
 function desenharAjudaKits() {
   const ligado = $("g-kits").checked;
   desenharPrevia();
-  $("g-qtd-rotulo").textContent = ligado ? "Quantos kits" : "Quantos";
+  $("g-qtd-rotulo").textContent = ligado ? "Quantos kits" : "Quantos produtos diferentes";
+  $("g-qtd-ajuda").textContent = ligado
+    ? "Cada kit junta 2 ou 3 produtos diferentes."
+    : "Diferentes entre si, não variações do mesmo.";
 }
 $("g-kits").onchange = desenharAjudaKits;
 desenharAjudaKits();
+
+// --- referência da busca (D61) ------------------------------------------------
+const AJUDA_STL = "O agente usa as medidas, não a forma: escreva acima o que é a peça.";
+const separar = (texto, onde) => texto.split(onde).map((s) => s.trim()).filter(Boolean);
+
+function desenharReferencia() {
+  $("g-base").hidden = !base;
+  $("g-base-nome").textContent = base?.nome || "";
+  $("g-stl-ajuda").textContent = peca
+    ? `${[peca.largura_mm, peca.profundidade_mm, peca.altura_mm].map(decimal).join(" x ")} mm, ${decimal(peca.volume_cm3)} cm³. ${AJUDA_STL}`
+    : AJUDA_STL;
+}
+
+// Lê um STL (binário ou texto) e devolve as medidas em mm e o volume. O arquivo não sobe.
+function medirSTL(dados) {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  let volume = 0;
+  let triangulos = 0;
+  const somar = (t) => { // t: 9 números, os 3 vértices de um triângulo
+    for (let i = 0; i < 9; i++) {
+      if (t[i] < min[i % 3]) min[i % 3] = t[i];
+      if (t[i] > max[i % 3]) max[i % 3] = t[i];
+    }
+    volume += (t[0] * (t[4] * t[8] - t[5] * t[7]) - t[1] * (t[3] * t[8] - t[5] * t[6])
+      + t[2] * (t[3] * t[7] - t[4] * t[6])) / 6;
+    triangulos++;
+  };
+  const v = new DataView(dados);
+  const total = dados.byteLength >= 84 ? v.getUint32(80, true) : 0;
+  const t = new Array(9);
+  if (total && dados.byteLength >= 84 + total * 50) { // binário: 84 bytes e 50 por triângulo
+    for (let k = 0; k < total; k++) {
+      for (let i = 0; i < 9; i++) t[i] = v.getFloat32(84 + k * 50 + 12 + i * 4, true);
+      somar(t);
+    }
+  } else { // texto
+    let i = 0;
+    for (const m of new TextDecoder().decode(dados).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) {
+      for (let j = 1; j < 4; j++) t[i++] = Number(m[j]);
+      if (i === 9) { somar(t); i = 0; }
+    }
+  }
+  const lados = max.map((x, i) => Math.round((x - min[i]) * 10) / 10);
+  if (!triangulos || lados.some((x) => !(x > 0 && x <= 10000))) {
+    throw new Error("Não consegui ler este STL. Confira o arquivo ou siga sem ele.");
+  }
+  return {
+    largura_mm: lados[0], profundidade_mm: lados[1], altura_mm: lados[2],
+    volume_cm3: Math.min(1e6, Math.round(Math.abs(volume) / 100) / 10),
+  };
+}
+
+$("g-stl").onchange = comErro(async (ev) => {
+  const arquivo = ev.target.files[0];
+  peca = null;
+  avisar("");
+  try {
+    if (!arquivo) return;
+    if (arquivo.size > 100 * 1024 * 1024) throw new Error("O STL passa de 100 MB.");
+    const medidas = medirSTL(await arquivo.arrayBuffer());
+    if (ev.target.files[0] === arquivo) peca = { arquivo: arquivo.name.slice(-100), ...medidas };
+  } catch (e) {
+    ev.target.value = "";
+    throw e;
+  } finally { desenharReferencia(); }
+});
+$("g-base-tirar").onclick = () => { base = null; desenharReferencia(); };
+
+function referenciaDigitada() {
+  const r = {
+    ideia: $("g-ideia").value.trim(),
+    uso: $("g-uso").value.trim(),
+    palavras: separar($("g-palavras").value, ","),
+    links: separar($("g-links").value, /[\s,]+/),
+    peca,
+    produto_id: base?.id || null,
+  };
+  if (r.links.length > 3) throw new Error("Use no máximo 3 links de referência.");
+  return Object.values(r).some((x) => (Array.isArray(x) ? x.length : x)) ? r : null;
+}
+function limparBusca() {
+  $("form-garimpo").reset();
+  base = null;
+  peca = null;
+  desenharReferencia();
+  desenharAjudaKits();
+}
 
 // --- etapas do fluxo, lidas do log do pedido ----------------------------------
 // Cada etapa: [nome, para que serve]. A ordem é a do fluxo (docs/mvp.md).
@@ -875,7 +1041,7 @@ function desenharOnde() {
     const ped = rodando.find((x) => x.produto_id === p.id);
     const [rotulo, classe] = situacao(p);
     if (ped) agora = [frasePedido(ped), ped.status === "aguardando" ? "atencao" : "acao"];
-    else if (descartado(p)) agora = [`Descartado: ${p.motivo_descarte || "não passou nos critérios de venda"}. Dá para seguir com a análise (força de venda e modelo 3D).`, "parado"];
+    else if (descartado(p)) agora = [fraseDescarte(p), "parado"];
     else if (!p.tem_pdf) agora = ["Ainda sem ficha. Próximo passo: gerar a ficha (5 a 15 min).", classe];
     else if (p.venda === "proibida") agora = ["Ficha pronta, mas a licença não permite vender: compre a licença antes de anunciar.", classe];
     else if (!p.medido) agora = ["Ficha pronta. Próximo passo: informar o peso e o tempo reais de uma unidade.", classe];
@@ -922,7 +1088,7 @@ function desenharOnde() {
     trilha = [["Descartados"]];
     const k = produtos.length - abertos().length;
     agora = k
-      ? [`${n(k, "produto descartado", "produtos descartados")}: sobras do garimpo ou reprovados nos critérios de venda. Abra um para ver o motivo e, se quiser, seguir com a análise.`, "parado"]
+      ? [`${n(k, "produto descartado", "produtos descartados")}: sobras do garimpo, reprovados nos critérios de venda ou descartados por vocês. Abra um para ver o motivo e, se quiser, seguir com a análise.`, "parado"]
       : ["Nenhum descartado.", "parado"];
     ir.push(linkIr(`Produtos (${abertos().length} em aberto)`, "#produtos"));
     ir.push(linkIr("Buscar", "#buscar"));
@@ -1054,6 +1220,32 @@ $("pn-arquivo").onchange = comErro(async (ev) => {
   await atualizar();
 });
 
+// D61: descartar sem gastar IA; dá para desfazer no aviso ou na tela do produto.
+async function desfazerDescarte(id) {
+  await chamar(`/api/produtos/${id}/desfazer-descarte`, { method: "POST" });
+  avisar("De volta em Produtos.", "success");
+  await atualizar();
+}
+$("bt-descartar").onclick = comErro(async () => {
+  const p = produtos.find((x) => x.id === selecionado);
+  if (!p) return;
+  $("bt-descartar").disabled = true;
+  try {
+    await chamar(`/api/produtos/${p.id}/descartar`, { method: "POST" });
+    location.hash = "#produtos";
+    await atualizar();
+    avisar(`Descartado: ${p.produto}.`, "success", ["Desfazer", () => desfazerDescarte(p.id)]);
+  } finally { $("bt-descartar").disabled = false; }
+});
+$("bt-voltar").onclick = comErro(() => desfazerDescarte(selecionado));
+$("bt-parecidos").onclick = () => {
+  const p = produtos.find((x) => x.id === selecionado);
+  if (!p) return;
+  base = { id: p.id, nome: p.produto };
+  desenharReferencia();
+  location.hash = "#buscar";
+};
+
 $("busca").oninput = () => { desenharProdutos(); desenharOnde(); };
 
 $("form-login").onsubmit = comErro(async () => {
@@ -1069,21 +1261,21 @@ $("form-login").onsubmit = comErro(async () => {
   mostrar(true);
 });
 
-$("form-produto").onsubmit = comErro(async (ev) => {
-  const novo = await postar("/api/produtos", {
-    produto: $("p-nome").value,
-    descricao: $("p-descricao").value,
-    palavras_chave: $("p-palavras").value.split(",").map((s) => s.trim()).filter(Boolean),
-  });
-  ev.target.reset();
+$("bt-cadastrar").onclick = comErro(async () => {
+  const [produto, descricao] = [$("g-ideia").value.trim(), $("g-uso").value.trim()];
+  const palavras_chave = separar($("g-palavras").value, ",");
+  if (produto.length < 3 || descricao.length < 10 || !palavras_chave.length) {
+    throw new Error("Para cadastrar, preencha O que você procura, Para que serve (uma frase) e Como o comprador procura.");
+  }
+  const novo = await postar("/api/produtos", { produto, descricao, palavras_chave });
+  limparBusca();
   avisar("Produto cadastrado.", "success");
   await atualizar();
   abrirProduto(novo.id);
 });
 
 $("form-garimpo").onsubmit = comErro(async () => {
-  const botao = $("form-garimpo").querySelector("button");
-  botao.disabled = true; // evita pedir duas vezes
+  $("bt-garimpar").disabled = true; // evita pedir duas vezes
   try {
     const cats = categoriasDigitadas();
     const sucesso = cats.length > 1
@@ -1094,13 +1286,14 @@ $("form-garimpo").onsubmit = comErro(async () => {
       produtos: Number($("g-qtd").value),
       categoria: cats.join(", ") || null,
       kits: $("g-kits").checked,
+      referencia: referenciaDigitada(),
     }, sucesso);
-    $("g-categoria").value = "";
-    desenharPrevia();
+    limparBusca();
     location.hash = "#andamento";
   } finally { desenharBloqueio(); }
 });
 
+desenharReferencia();
 $("sair").onclick = sair;
 (async () => {
   if (!LOCAL) api = await lerServidor();

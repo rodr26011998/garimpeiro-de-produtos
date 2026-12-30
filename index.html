@@ -108,12 +108,18 @@
             <div class="d-flex flex-wrap gap-2">
               <button id="bt-baixar" class="btn btn-primary btn-sm" hidden>Baixar ficha</button>
               <a id="pn-modelo" class="btn btn-outline-light btn-sm" target="_blank" rel="noopener noreferrer" hidden>Modelo 3D ↗</a>
+              <button id="bt-parecidos" class="btn btn-outline-light btn-sm">Buscar parecidos</button>
+              <button id="bt-descartar" class="btn btn-outline-light btn-sm perigo">Descartar</button>
             </div>
+            <div id="pn-foto-nota" class="form-text" hidden>Foto do autor do modelo. No anúncio, use a sua.</div>
           </div>
         </div>
 
         <p id="pn-licenca" class="alerta" hidden>A licença deste modelo não permite vender. Compre a licença comercial antes de anunciar.</p>
-        <p id="pn-descartado" class="nota" hidden></p>
+        <div id="pn-voltar" class="proximo" hidden>
+          <b>Descartado por engano?</b>
+          <button id="bt-voltar" class="btn btn-primary btn-sm">Desfazer descarte</button>
+        </div>
 
         <!-- Próximo passo: só um aparece por vez -->
         <div id="pn-gerando" class="proximo" hidden>
@@ -160,36 +166,47 @@
 
       <!-- Buscar -->
       <section id="tela-buscar" hidden>
+        <!-- D61: um formulário só, aberto e opcional: tudo aqui direciona o garimpo -->
         <form id="form-garimpo" class="form-estreito">
-          <div class="mb-3"><label class="form-label" for="g-categoria">Categoria <span class="text-secondary small">(opcional)</span></label>
-            <input id="g-categoria" class="form-control" maxlength="150" placeholder="banheiro, pet, jardim" autocomplete="off" aria-describedby="g-categoria-ajuda g-previa">
-            <div id="g-categoria-ajuda" class="form-text">Até 3, separadas por vírgula.</div>
-            <div id="g-previa" class="form-text" aria-live="polite"></div></div>
-          <div class="d-flex align-items-end gap-3 mb-3">
-            <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos</label>
-              <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="1" required></div>
-            <div class="form-check form-switch mb-2">
-              <input id="g-kits" class="form-check-input" type="checkbox" role="switch">
-              <label class="form-check-label" for="g-kits">Montar kits</label>
-            </div>
+          <p class="form-text mt-0 mb-3">Tudo é opcional. Em branco, o agente procura no foco da loja.</p>
+          <div id="g-base" class="base-busca mb-3" hidden>
+            <span>Parecidos com <b id="g-base-nome"></b></span>
+            <button id="g-base-tirar" type="button" class="btn btn-link btn-sm p-0">tirar</button>
           </div>
-          <button class="btn btn-primary">Garimpar</button>
+          <div class="mb-3"><label class="form-label" for="g-ideia">O que você procura</label>
+            <input id="g-ideia" class="form-control" maxlength="120" placeholder="Gancho de fone para baixo da mesa" autocomplete="off"></div>
+          <div class="mb-3"><label class="form-label" for="g-uso">Para que serve</label>
+            <textarea id="g-uso" class="form-control" rows="2" maxlength="500"></textarea></div>
+          <div class="mb-3"><label class="form-label" for="g-palavras">Como o comprador procura</label>
+            <input id="g-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" autocomplete="off" aria-describedby="g-palavras-ajuda">
+            <div id="g-palavras-ajuda" class="form-text">Separe por vírgula.</div></div>
+          <div class="mb-3"><label class="form-label" for="g-links">Links de referência</label>
+            <textarea id="g-links" class="form-control" rows="2" placeholder="https://www.printables.com/model/..." aria-describedby="g-links-ajuda"></textarea>
+            <div id="g-links-ajuda" class="form-text">Anúncio ou modelo 3D. Até 3, um por linha.</div></div>
+          <div class="mb-3"><label class="form-label" for="g-stl">Arquivo STL</label>
+            <input id="g-stl" class="form-control" type="file" accept=".stl" aria-describedby="g-stl-ajuda">
+            <div id="g-stl-ajuda" class="form-text" aria-live="polite"></div></div>
+          <div class="mb-3"><label class="form-label" for="g-categoria">Categoria</label>
+            <input id="g-categoria" class="form-control" maxlength="150" placeholder="banheiro, pet, jardim" autocomplete="off" aria-describedby="g-categoria-ajuda g-previa">
+            <div id="g-categoria-ajuda" class="form-text">Até 3, separadas por vírgula.</div></div>
+          <div class="mb-3">
+            <div class="d-flex flex-wrap align-items-end gap-3">
+              <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos produtos diferentes</label>
+                <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="1" required aria-describedby="g-qtd-ajuda g-previa"></div>
+              <div class="form-check form-switch mb-2">
+                <input id="g-kits" class="form-check-input" type="checkbox" role="switch">
+                <label class="form-check-label" for="g-kits">Montar kits</label>
+              </div>
+            </div>
+            <div id="g-qtd-ajuda" class="form-text"></div>
+            <div id="g-previa" class="form-text" aria-live="polite"></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button id="bt-garimpar" class="btn btn-primary">Garimpar</button>
+            <button id="bt-cadastrar" type="button" class="btn btn-outline-light">Só cadastrar esta ideia</button>
+          </div>
           <div id="aviso-garimpo" class="form-text" hidden></div>
         </form>
-
-        <details class="mais mt-4">
-          <summary>Já tenho uma ideia</summary>
-          <form id="form-produto" class="mt-2 form-estreito">
-            <div class="mb-2"><label class="form-label small" for="p-nome">Nome</label>
-              <input id="p-nome" class="form-control" placeholder="Gancho de fone para baixo da mesa" required minlength="3"></div>
-            <div class="mb-2"><label class="form-label small" for="p-descricao">Para que serve</label>
-              <textarea id="p-descricao" class="form-control" rows="2" required minlength="10"></textarea></div>
-            <div class="mb-3"><label class="form-label small" for="p-palavras">Como o comprador procura</label>
-              <input id="p-palavras" class="form-control" placeholder="suporte headset mesa, headphone hook" required>
-              <div class="form-text">Separe por vírgula.</div></div>
-            <button class="btn btn-outline-light btn-sm">Cadastrar</button>
-          </form>
-        </details>
       </section>
 
       <!-- Andamento -->
@@ -272,7 +289,15 @@
         <section class="explica mt-3">
           <h3 class="h6">Buscar</h3>
           <ul class="small mb-0">
-            <li><b>Categoria em branco</b>: o agente procura no foco do garimpo<span id="guia-foco"></span>.</li>
+            <li><b>Tudo em branco</b>: o agente procura no foco do garimpo<span id="guia-foco"></span>.</li>
+            <li><b>Com uma ideia ou um link</b>: o agente deixa o foco de lado e procura naquela direção. O link pode
+              ser de um anúncio ou de um modelo 3D; algumas páginas bloqueiam a leitura, então escreva também o que é.</li>
+            <li><b>Arquivo STL</b>: o agente usa as medidas e o volume, não enxerga a forma. Por isso, preencha
+              também "O que você procura". O arquivo não sai do seu computador.</li>
+            <li><b>Buscar parecidos</b>: na tela de um produto, abre a busca com ele de referência.</li>
+            <li><b>Usar na busca</b>: ao lado de cada anúncio e modelo citado no produto, leva o link e o título para cá.</li>
+            <li><b>Imprimi este</b>: marque o anúncio ou o modelo que virou peça. As vendas da loja nessa linha passam a contar para o produto.</li>
+            <li><b>Quantos produtos diferentes</b>: são produtos diferentes entre si, não variações do mesmo.</li>
             <li><b>Mais de uma categoria</b>: separe com vírgula, até 3. Cada uma vira uma busca separada; no máximo
               <span id="guia-max"></span> produtos ou <span id="guia-max-kits"></span> kits por vez, somando todas.</li>
             <li><b>Pode fechar a página</b>: o servidor grátis dorme depois de 15 min sem ninguém na página e o
@@ -280,8 +305,8 @@
               parou (o servidor leva cerca de 1 min para acordar).</li>
             <li><b>Um garimpo por vez</b>: enquanto um roda ou espera na fila, não dá para pedir outro. Gerar a
               ficha de um produto continua liberado.</li>
-            <li>Só nomes de categoria: conteúdo adulto (+18), armas, drogas, frases e links são recusados.</li>
-            <li><b>Já tenho uma ideia</b>: cadastra um produto à mão. Ele fica sem pesquisa até você gerar a ficha.</li>
+            <li>Conteúdo adulto (+18), armas e drogas são recusados. Em Categoria, só nomes de categoria.</li>
+            <li><b>Só cadastrar esta ideia</b>: registra o produto sem garimpar. Ele fica sem pesquisa até você gerar a ficha.</li>
           </ul>
         </section>
 
@@ -309,7 +334,7 @@
             <dt class="col-sm-4">Comprar a licença</dt><dd class="col-sm-8">A licença do modelo não permite vender: compre a licença comercial antes de anunciar.</dd>
             <dt class="col-sm-4">Conferir a licença</dt><dd class="col-sm-8">O agente não conseguiu confirmar a licença; leia a página do modelo.</dd>
             <dt class="col-sm-4">Pronto para anunciar</dt><dd class="col-sm-8">Baixe a ficha e publique.</dd>
-            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Fica na aba Descartados: não passou num critério de venda, ou sobrou do garimpo (o agente analisou só os de nota maior). O motivo aparece no produto, com o botão "Seguir com a análise" para medir a força de venda e procurar o modelo 3D mesmo assim.</dd>
+            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Fica na aba Descartados: não passou num critério de venda, ou sobrou do garimpo (o agente analisou só os de nota maior). O motivo aparece no produto, com o botão "Seguir com a análise" para medir a força de venda e procurar o modelo 3D mesmo assim. O que você descartou à mão volta com "Desfazer descarte".</dd>
           </dl>
         </section>
       </section>
