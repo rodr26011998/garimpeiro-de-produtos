@@ -65,6 +65,14 @@
       <section id="tela-produtos">
         <input id="busca" class="form-control form-control-sm mb-3" type="search" placeholder="Procurar por nome ou código" aria-label="Procurar produto">
         <div id="lista-produtos"></div>
+        <!-- D67: só aparece com produto marcado -->
+        <div id="escolha" class="escolha" role="region" aria-label="Produtos marcados" hidden>
+          <span id="escolha-n" role="status"></span>
+          <button id="bt-lote-limpar" class="btn btn-link btn-sm">Desmarcar</button>
+          <button id="bt-lote-stl" class="btn btn-primary">Buscar STL e ficha</button>
+          <button id="bt-lote-forca" class="btn btn-outline-light"></button>
+          <button id="bt-lote-descartar" class="btn btn-link">Descartar</button>
+        </div>
       </section>
 
       <!-- Kits (D39): a lista -->
@@ -79,10 +87,11 @@
         <p id="kt-estado" class="mb-3"></p>
         <p id="kt-porque" class="mb-4"></p>
         <h2 class="h6">Itens do kit</h2>
-        <ul id="kt-itens" class="checagem mb-4"></ul>
+        <ul id="kt-itens" class="checagem mb-3"></ul>
+        <button id="kt-buscar" class="btn btn-primary mb-4"></button>
         <h2 class="h6">Contas do kit</h2>
         <dl id="kt-conta" class="row small mb-0"></dl>
-        <p id="kt-sem-conta" class="small text-secondary mb-0" hidden>Aparecem quando os itens aprovados tiverem peso e tempo de impressão.</p>
+        <p id="kt-sem-conta" class="small text-secondary mb-0" hidden>Aparecem quando pelo menos 2 itens com STL tiverem peso e tempo de impressão.</p>
       </section>
 
       <!-- Um produto aberto -->
@@ -129,7 +138,9 @@
             <button class="btn btn-primary">Salvar</button>
           </form>
           <div class="botoes">
-            <button id="bt-gerar" class="btn btn-primary">Gerar ficha</button>
+            <button id="bt-gerar" class="btn btn-primary">Buscar STL e ficha</button>
+            <button id="bt-forca" class="btn btn-outline-light">Só medir a força</button>
+            <button id="bt-tirar" class="btn btn-outline-light">Tirar da fila</button>
             <button id="bt-voltar" class="btn btn-primary">Desfazer descarte</button>
           </div>
           <div id="aviso-gerar" class="form-text" hidden></div>
@@ -138,7 +149,7 @@
         <p id="pn-descricao" class="descricao"></p>
 
         <section id="pn-criterios" class="mb-4">
-          <h2 id="pn-criterios-titulo" class="h6">Por que foi escolhido</h2>
+          <h2 class="h6">Critérios de venda</h2>
           <ul id="pn-criterios-lista" class="checagem small mb-0"></ul>
         </section>
 
@@ -170,7 +181,7 @@
             <div id="g-categoria-ajuda" class="form-text">Até 3, separadas por vírgula.</div></div>
           <div><label id="g-qtd-rotulo" class="form-label" for="g-qtd">Quantos produtos diferentes</label>
             <div class="qtd-linha">
-              <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="1" required aria-describedby="g-qtd-ajuda g-previa">
+              <input id="g-qtd" class="form-control campo-curto" type="number" min="1" value="5" required aria-describedby="g-qtd-ajuda g-previa">
               <div class="form-check form-switch mb-0">
                 <input id="g-kits" class="form-check-input" type="checkbox" role="switch">
                 <label class="form-check-label" for="g-kits">Montar kits</label>
@@ -218,14 +229,16 @@
           <summary>Como funciona</summary>
           <ol class="small mb-0">
             <li><b>Garimpar</b> (em <a href="#buscar">Buscar</a>): o agente pesquisa o que está em alta e o que já
-              vende no Brasil e traz os candidatos. Leva de 10 a 30 min por produto.</li>
-            <li><b>Procura no Brasil</b>: mede a procura e os preços dos concorrentes no Mercado Livre e na Shopee.
-              Quem aprova ou descarta são os critérios de venda, calculados por código, não pela IA.</li>
+              vende no Brasil e traz os candidatos.</li>
+            <li><b>Força de venda</b>: ele mede a procura e os preços de cada candidato no Mercado Livre e na
+              Shopee. Todos vão para <a href="#produtos">Produtos</a>, do mais forte para o mais fraco. O agente não descarta nenhum.</li>
+            <li><b>Você escolhe</b>: marque os que quer levar adiante e clique em "Buscar STL e ficha". O que não
+              interessa, você descarta. As etapas seguintes só rodam para os escolhidos.</li>
             <li><b>Modelo 3D</b>: procura o arquivo (Printables e Thingiverse primeiro) e confere se a licença
               permite vender as peças.</li>
             <li><b>Custo</b>: filamento, tempo de máquina, taxas do marketplace e margem, calculados por código.</li>
-            <li><b>Anúncio e ficha</b>: título, descrição e avisos para publicar, tudo num PDF. Gerar a ficha de um
-              produto leva de 5 a 15 min.</li>
+            <li><b>Anúncio e ficha</b>: título, descrição e avisos para publicar, tudo num PDF. Do modelo 3D
+              até a ficha, leva de 5 a 15 min por produto.</li>
             <li><b>Peso e tempo</b>: imprima uma unidade e informe o peso e o tempo reais. O custo e a margem passam a usar esses números.</li>
           </ol>
         </details>
@@ -270,10 +283,10 @@
 
         <details class="dobra">
           <summary>Critérios de venda</summary>
-          <p class="small text-secondary mb-2">Todo produto garimpado passa por estes critérios. Se falhar em um,
-            é descartado, e o motivo aparece em Produtos, no filtro Descartados. Os critérios
-            <span id="crit-demanda"></span> são conferidos quando o agente mede a procura no Brasil; os outros,
-            depois de calcular o custo. Na tela de cada produto, "Por que foi escolhido" mostra o resultado de cada um.</p>
+          <p class="small text-secondary mb-2">Os critérios ajudam a escolher; não descartam ninguém. A lista mostra
+            em quais cada produto não passou, e a tela dele traz o resultado de cada um. Os critérios
+            <span id="crit-demanda"></span> são conferidos quando o agente mede a força; os outros, depois de
+            achar o modelo 3D e calcular o custo.</p>
           <ol id="criterios" class="criterios small mb-0"></ol>
         </details>
 
@@ -294,10 +307,11 @@
             <li><b>Pode fechar a página</b>: o servidor grátis dorme depois de 15 min sem ninguém na página e o
               garimpo para no meio, mas fica guardado. Quando alguém abrir a página de novo, ele continua de onde
               parou (o servidor leva cerca de 1 min para acordar).</li>
-            <li><b>Um garimpo por vez</b>: enquanto um roda ou espera na fila, não dá para pedir outro. Gerar a
-              ficha de um produto continua liberado.</li>
+            <li><b>Fila</b>: peça quantas buscas quiser, até 10 de uma vez, sem esperar a anterior. Buscas e fichas
+              rodam uma por vez, na ordem em que foram pedidas. Em <a href="#andamento">Andamento</a>, "Tirar da fila"
+              cancela a que ainda não começou.</li>
             <li>Conteúdo adulto (+18), armas e drogas são recusados. Em Categoria, só nomes de categoria.</li>
-            <li><b>Só cadastrar esta ideia</b> (em "Detalhar a ideia"): registra o produto sem garimpar. Ele fica sem pesquisa até você gerar a ficha.</li>
+            <li><b>Só cadastrar esta ideia</b> (em "Detalhar a ideia"): registra o produto sem garimpar. Ele fica sem pesquisa até você pedir a força ou o STL.</li>
           </ul>
         </details>
 
@@ -310,22 +324,23 @@
             <li>Em Produtos, no filtro <a href="#kits">Kits</a>: cada kit com os itens, por que vendem juntos e as contas somadas
               (tempo, custo, preço de referência e margem).</li>
             <li>Cada item também aparece sozinho em Produtos, com a marca "kit" e a
-              própria ficha. Ele passa sozinho pelos critérios de venda; o kit fecha com pelo menos 2 itens aprovados.</li>
-            <li>As contas do kit aparecem quando os itens aprovados tiverem peso e tempo de impressão.</li>
+              própria ficha. Na tela do kit, um botão busca o STL de todos os itens; o kit fecha com pelo menos 2 itens com STL.</li>
+            <li>As contas do kit aparecem quando os itens com STL tiverem peso e tempo de impressão.</li>
           </ul>
         </details>
 
         <details class="dobra">
           <summary>Situação de cada produto</summary>
           <dl class="row small mb-0">
-            <dt class="col-sm-4">Falta gerar a ficha</dt><dd class="col-sm-8">Ainda sem PDF. O próximo passo é gerar a ficha.</dd>
-            <dt class="col-sm-4">Gerando a ficha</dt><dd class="col-sm-8">O agente está trabalhando; acompanhe em Andamento.</dd>
+            <dt class="col-sm-4">Para escolher</dt><dd class="col-sm-8">Força de venda medida. Marque para buscar o STL ou descarte.</dd>
+            <dt class="col-sm-4">Ainda sem força medida</dt><dd class="col-sm-8">Ideia cadastrada à mão, ou que uma busca não chegou a medir. Marque e clique em "Medir força".</dd>
+            <dt class="col-sm-4">Em andamento</dt><dd class="col-sm-8">Na fila ou rodando; acompanhe em Andamento.</dd>
             <dt class="col-sm-4">Esperando a IA grátis</dt><dd class="col-sm-8">A cota do dia acabou; o pedido volta sozinho.</dd>
             <dt class="col-sm-4">Falta imprimir uma unidade</dt><dd class="col-sm-8">Ficha pronta; imprima uma unidade e informe o peso e o tempo.</dd>
             <dt class="col-sm-4">Comprar a licença</dt><dd class="col-sm-8">A licença do modelo não permite vender: compre a licença comercial antes de anunciar.</dd>
             <dt class="col-sm-4">Conferir a licença</dt><dd class="col-sm-8">O agente não conseguiu confirmar a licença; leia a página do modelo.</dd>
             <dt class="col-sm-4">Pronto para anunciar</dt><dd class="col-sm-8">Baixe a ficha e publique.</dd>
-            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">Fica em Produtos, no filtro Descartados: não passou num critério de venda, ou sobrou do garimpo (o agente analisou só os de nota maior). O motivo aparece no produto, com o botão "Seguir com a análise" para medir a força de venda e procurar o modelo 3D mesmo assim. O que você descartou à mão volta com "Desfazer descarte".</dd>
+            <dt class="col-sm-4">Descartado</dt><dd class="col-sm-8">O que vocês tiraram da lista. Fica em Produtos, no filtro Descartados, e volta com "Desfazer descarte".</dd>
           </dl>
         </details>
       </section>

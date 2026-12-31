@@ -25,6 +25,7 @@ let aba = "produtos"; // produtos | descartados | buscar | kits | andamento | gu
 let origem = "produtos"; // a última tela que não era um produto: para onde o "‹" volta (D34)
 let estado = null;
 let base = null; // D61: { id, nome } do produto usado como referência em "Buscar parecidos"
+const marcados = new Set(); // D67: ids marcados na lista para buscar o STL, medir ou descartar
 let peca = null; // D61: medidas do STL escolhido, lidas aqui no navegador
 const fotos = {}; // id -> { versao, url } (a foto precisa do token, então vem por fetch)
 const detalhes = {}; // id -> { versao, dados }: a justificativa, pedida ao abrir o produto (D33)
@@ -37,6 +38,7 @@ const STATUS_PEDIDO = {
   fila: ["na fila", "parado"], rodando: ["rodando", "acao"], aguardando: ["esperando a IA", "atencao"],
   concluido: ["concluído", "ok"],
   erro: ["erro", "atencao"], recusado: ["recusado", "atencao"], interrompido: ["interrompido", "atencao"],
+  cancelado: ["tirado da fila", "parado"],
 };
 const VENDA = { permitida: "pode vender", proibida: "não pode vender", verificar: "conferir a licença" };
 
@@ -122,15 +124,19 @@ function mostrarFoto(img, p) {
 }
 
 // Onde o produto está, numa frase só: [texto, classe do ponto].
-// D61: o descarte à mão vale mesmo com a ficha pronta.
-const descartado = (p) => p.status === "descartada" && (!p.tem_pdf || p.descarte_manual);
+// D67: só a pessoa descarta. O que o agente descartava antes disso volta para a escolha.
+const descartado = (p) => p.status === "descartada" && p.descarte_manual;
+const pedidoDe = (p) => pedidos.find((x) => x.produto_id === p.id && ativoPed(x));
+const FAZENDO = { produto: "Buscando o STL…", forca: "Medindo a força…", medir: "Atualizando a ficha…" };
 function situacao(p) {
-  if (p.pedido_ativo && pedidos.some((x) => x.produto_id === p.id && x.status === "aguardando")) {
-    return ["Esperando a IA grátis (volta sozinho)", "atencao"];
+  if (p.pedido_ativo) {
+    const ped = pedidoDe(p);
+    if (ped?.status === "aguardando") return ["Esperando a IA grátis (volta sozinho)", "atencao"];
+    if (ped?.status === "fila") return ["Na fila", "parado"];
+    return [FAZENDO[ped?.tipo] || FAZENDO.produto, "acao"];
   }
-  if (p.pedido_ativo) return ["Gerando a ficha…", "acao"];
   if (descartado(p)) return ["Descartado", "parado"];
-  if (!p.tem_pdf) return ["Gerar a ficha", "acao"];
+  if (!p.tem_pdf) return p.forca_venda ? ["Escolher", "acao"] : ["Medir a força", "parado"];
   if (p.venda === "proibida") return ["Comprar a licença antes de vender", "atencao"];
   if (!p.medido) return ["Informar peso e tempo", "acao"];
   if (p.venda !== "permitida") return ["Conferir a licença", "atencao"];
@@ -183,6 +189,12 @@ function irPara() {
   desenharPainel();
   desenharKit();
   if (estado) desenharAgora();
+  nomearAba();
+}
+// D67: com vários produtos abertos, cada aba do navegador mostra o nome do seu.
+function nomearAba() {
+  const nome = produtos.find((x) => x.id === selecionado)?.produto || kits.find((x) => x.id === kitAberto)?.nome;
+  document.title = nome ? `${nome} | Garimpeiro` : "Garimpeiro";
 }
 const abrirProduto = (id) => { location.hash = `#produto/${id}`; };
 const rotaDe = (hash) => (hash || "").replace(/^#/, "") || "produtos";
@@ -201,12 +213,18 @@ function sair() {
   mostrar(false);
 }
 
-// Atualiza a cada 4 s enquanto há pedido na fila ou rodando; senão, a cada 15 s.
+// Atualiza a cada 4 s enquanto há pedido na fila ou rodando; senão, a cada 15 s. A aba que não
+// está à vista só dá sinal a cada minuto: mantém o servidor grátis acordado sem pesar (D67).
 let ocupado = false;
 async function ciclo() {
+  clearTimeout(timer);
   await atualizar();
-  if (!$("tela-app").hidden) timer = setTimeout(ciclo, ocupado ? 4000 : 15000);
+  clearTimeout(timer); // voltar para a aba no meio de uma atualização não cria dois ciclos
+  if (!$("tela-app").hidden) timer = setTimeout(ciclo, document.hidden ? 60000 : ocupado ? 4000 : 15000);
 }
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !$("tela-app").hidden) ciclo();
+});
 
 async function atualizar() {
   try {
@@ -229,6 +247,7 @@ async function atualizar() {
     desenharKit();
     desenharPedidos(pedidos);
     desenharAgora();
+    nomearAba();
     ocupado = pedidos.some((p) => p.status === "fila" || p.status === "rodando");
     if (foraDoAr) { foraDoAr = false; avisar(""); } // voltou: tira o aviso
   } catch (err) { avisar(err.message); }
@@ -250,28 +269,30 @@ function desenharBloqueio() {
   const ia = estado.ia || {};
   const motivo = estado.bloqueio_geracao
     || (ia.limite_atingido ? `Parado até ${dataHora(ia.parado_ate)}.` : "");
-  // D54: um garimpo por vez; a API também recusa, isto só evita o clique à toa.
-  const garimpando = pedidos.some((p) => p.tipo === "garimpo" && ativoPed(p));
-  const motivoGarimpo = motivo || (garimpando ? "Já há um garimpo rodando ou na fila. Espere terminar para pedir outro." : "");
+  // D67: dá para pedir outra busca com uma rodando; ela entra na fila.
+  const naFrente = pedidos.filter(ativoPed).length;
+  const sobreGarimpo = motivo || (naFrente ? `Entra na fila, depois de ${n(naFrente, "pedido", "pedidos")}.` : "");
   $("aviso-gerar").textContent = motivo;
   $("aviso-gerar").hidden = !motivo || $("bt-gerar").hidden;
-  $("aviso-garimpo").textContent = motivoGarimpo;
-  $("aviso-garimpo").hidden = !motivoGarimpo;
-  $("bt-gerar").disabled = Boolean(motivo);
-  $("bt-garimpar").disabled = Boolean(motivoGarimpo); // os campos e o cadastro seguem livres (D61)
+  $("aviso-garimpo").textContent = sobreGarimpo;
+  $("aviso-garimpo").hidden = !sobreGarimpo;
+  for (const id of ["bt-gerar", "bt-forca", "bt-garimpar", "bt-lote-stl", "bt-lote-forca", "kt-buscar"]) $(id).disabled = Boolean(motivo);
 }
 
-// D63: a lista é agrupada pelo que falta fazer, do mais perto de vender para o mais longe.
+// D63: a lista é agrupada pelo que falta fazer. D67: a escolha vem primeiro, porque é dela que
+// saem todos os outros passos; depois, do mais perto de vender para o mais longe.
 // [título do grupo, situações (de `situacao`) que entram nele]
+const ESCOLHER = "Para escolher";
+const SEM_FORCA = "Ainda sem força medida";
 const GRUPOS = [
+  [ESCOLHER, ["Escolher"]],
+  ["Em andamento", [...Object.values(FAZENDO), "Na fila", "Esperando a IA grátis (volta sozinho)"]],
   ["Prontos para anunciar", ["Pronto para anunciar"]],
-  ["Gerando a ficha", ["Gerando a ficha…", "Esperando a IA grátis (volta sozinho)"]],
   ["Falta imprimir uma unidade", ["Informar peso e tempo"]],
   ["Falta resolver a licença", ["Comprar a licença antes de vender", "Conferir a licença"]],
-  ["Falta gerar a ficha", ["Gerar a ficha"]],
+  [SEM_FORCA, ["Medir a força"]],
 ];
-const GRUPOS_FORA = ["Descartados por vocês", "Não passaram nos critérios de venda", "Sobras do garimpo, sem análise"];
-const grupoFora = (p) => (p.descarte_manual ? 0 : /^sobra do garimpo/.test(p.motivo_descarte || "") ? 2 : 1);
+const MARCAVEIS = [ESCOLHER, SEM_FORCA];
 const abertosTudo = new Set(); // grupos em que a pessoa pediu "Mostrar todos"
 const POR_GRUPO = 8;
 
@@ -282,7 +303,7 @@ function emGrupos(dosDescartados = aba === "descartados") {
     && (!termo || p.produto.toLowerCase().includes(termo) || p.codigo.startsWith(termo)));
   lista.sort((a, b) => (b.forca_venda?.pct ?? -1) - (a.forca_venda?.pct ?? -1));
   const grupos = dosDescartados
-    ? GRUPOS_FORA.map((t, i) => [t, lista.filter((p) => grupoFora(p) === i)])
+    ? [["Descartados por vocês", lista]]
     : GRUPOS.map(([t, quais]) => [t, lista.filter((p) => quais.includes(situacao(p)[0]))]);
   return grupos.filter(([, itens]) => itens.length);
 }
@@ -299,7 +320,8 @@ function desenharProdutos() {
   $("n-descartados").textContent = produtos.length - abertos().length || "";
   const grupos = emGrupos();
   const caixa = $("lista-produtos");
-  const focado = document.activeElement?.closest?.("#lista-produtos a")?.getAttribute("href");
+  const ativo = document.activeElement?.closest?.("#lista-produtos a, #lista-produtos input");
+  const focado = ativo && (ativo.matches("input") ? `input[value="${ativo.value}"]` : `a.${ativo.className}[href="${ativo.getAttribute("href")}"]`);
   caixa.replaceChildren();
   $("busca").hidden = !$("busca").value && grupos.reduce((s, [, x]) => s + x.length, 0) <= 6;
   if (!grupos.length) {
@@ -322,11 +344,34 @@ function desenharProdutos() {
       caixa.append(b);
     }
   });
-  if (focado) caixa.querySelector(`a[href="${focado}"]`)?.focus({ preventScroll: true });
+  if (focado) caixa.querySelector(focado)?.focus({ preventScroll: true });
+  desenharEscolha();
+}
+
+// D67: a barra dos produtos marcados. Um produto que entrou na fila ou saiu da lista se desmarca.
+function desenharEscolha() {
+  for (const id of marcados) {
+    const p = produtos.find((x) => x.id === id);
+    if (!p || !["Escolher", "Medir a força"].includes(situacao(p)[0])) marcados.delete(id);
+  }
+  const semForca = [...marcados].filter((id) => !produtos.find((x) => x.id === id).forca_venda).length;
+  $("escolha").hidden = !marcados.size;
+  $("escolha-n").textContent = n(marcados.size, "marcado", "marcados");
+  $("bt-lote-forca").hidden = !semForca;
+  $("bt-lote-forca").textContent = `Medir força (${semForca})`;
 }
 
 function itemProduto(p, grupo) {
-  const li = el("li");
+  const li = el("li", null, "item-produto");
+  if (MARCAVEIS.includes(grupo)) {
+    const caixa = el("input", null, "form-check-input");
+    caixa.type = "checkbox";
+    caixa.value = p.id;
+    caixa.checked = marcados.has(p.id);
+    caixa.setAttribute("aria-label", `Marcar ${p.produto}`);
+    caixa.onchange = () => { if (caixa.checked) marcados.add(p.id); else marcados.delete(p.id); desenharEscolha(); };
+    li.append(caixa);
+  }
   const linha = linhaQueAbre(`#produto/${p.id}`);
   if (p.foto) {
     const mini = el("img", null, "foto-mini");
@@ -344,10 +389,17 @@ function itemProduto(p, grupo) {
   }
   texto.append(nome);
   // O título do grupo já diz a situação; aqui, só o que muda de um produto para o outro.
-  if (["Gerando a ficha", "Falta resolver a licença"].includes(grupo)) texto.append(estadoEl(situacao(p)));
-  else if (grupo === GRUPOS_FORA[1] && p.motivo_descarte) texto.append(el("div", maiuscula(p.motivo_descarte), "motivo"));
+  if (["Em andamento", "Falta resolver a licença"].includes(grupo)) texto.append(estadoEl(situacao(p)));
+  else if (grupo === ESCOLHER && p.pontos_fracos?.length) {
+    texto.append(el("div", `Não passou em: ${p.pontos_fracos.map((c) => c[0].toLowerCase() + c.slice(1)).join(", ")}`, "motivo"));
+  }
   linha.append(texto, forcaEl(p.forca_venda));
-  li.append(linha);
+  const novaAba = el("a", "↗", "nova-aba");
+  novaAba.href = `#produto/${p.id}`;
+  novaAba.target = "_blank";
+  novaAba.title = "Abrir em outra aba";
+  novaAba.setAttribute("aria-label", `Abrir ${p.produto} em outra aba`);
+  li.append(linha, novaAba);
   return li;
 }
 
@@ -389,7 +441,6 @@ function desenharPainel() {
   desenharPasso(p);
 
   $("pn-descricao").textContent = p.descricao || "";
-  $("pn-criterios-titulo").textContent = descartado(p) && !p.descarte_manual ? "Critérios de venda" : "Por que foi escolhido";
   preencherDobra("d-variacoes", (p.variacoes || []).map((v) => el("li", v)));
   const dados = $("pn-dados");
   dados.replaceChildren();
@@ -411,16 +462,14 @@ function desenharPainel() {
 function desenharPasso(p) {
   const [rotulo, classe] = situacao(p);
   const fora = descartado(p);
-  const manual = fora && p.descarte_manual;
   const parado = p.pedido_ativo || fora;
   const medir = !parado && p.tem_pdf;
   const pronto = rotulo === "Pronto para anunciar";
-  const ped = pedidos.find((x) => x.produto_id === p.id && ativoPed(x));
-  const motivo = p.motivo_descarte || "";
-  const [titulo, texto] = p.pedido_ativo ? ["Gerando a ficha", ped ? fraseAgora(ped) : "Leva de 5 a 15 min."]
-    : manual ? [maiuscula(motivo || "descartado à mão"), "Foi engano? Dá para desfazer."]
-    : fora ? ["Descartado", `${maiuscula(motivo || "não passou nos critérios de venda")}. Se quiser mesmo assim, o agente faz a análise completa.`]
-    : !p.tem_pdf ? ["Próximo passo: gerar a ficha", "O agente mede a procura, acha o modelo 3D e escreve o anúncio. Leva de 5 a 15 min."]
+  const ped = pedidoDe(p);
+  const [titulo, texto] = p.pedido_ativo ? [rotulo, ped ? fraseAgora(ped) : ""]
+    : fora ? [maiuscula(p.motivo_descarte || "descartado à mão"), "Foi engano? Dá para desfazer."]
+    : !p.tem_pdf && !p.forca_venda ? ["Ainda sem força medida", "Meça a força para decidir, ou peça logo o STL e a ficha: leva de 5 a 15 min."]
+    : !p.tem_pdf ? ["Quer levar este adiante?", "O agente busca o STL, calcula o custo e escreve o anúncio. Leva de 5 a 15 min."]
     : !p.medido ? ["Próximo passo: imprimir uma unidade", ""]
     : rotulo === "Conferir a licença" ? ["Próximo passo: conferir a licença", ""]
     : p.venda === "proibida" ? ["Próximo passo: comprar a licença", ""]
@@ -442,11 +491,12 @@ function desenharPasso(p) {
   $("bt-baixar").className = `btn ${pronto ? "btn-primary" : "btn-outline-light"}`;
   $("pn-arquivos").hidden = !url && !p.tem_pdf;
 
-  $("bt-gerar").hidden = p.pedido_ativo || p.tem_pdf && !fora || manual;
-  $("bt-gerar").textContent = fora ? "Seguir com a análise" : "Gerar ficha";
-  $("bt-gerar").disabled = Boolean($("aviso-gerar").textContent);
+  $("bt-gerar").hidden = parado || p.tem_pdf;
+  $("bt-forca").hidden = parado || p.tem_pdf || Boolean(p.forca_venda);
+  $("bt-gerar").disabled = $("bt-forca").disabled = Boolean($("aviso-gerar").textContent);
+  $("bt-tirar").hidden = !podeTirar(ped);
   $("aviso-gerar").hidden = $("bt-gerar").hidden || !$("aviso-gerar").textContent;
-  $("bt-voltar").hidden = !manual || p.pedido_ativo;
+  $("bt-voltar").hidden = !fora || p.pedido_ativo;
 
   // Já medido: o formulário fica dobrado em "Corrigir peso e tempo".
   const dobra = $("pn-medir-dobra");
@@ -472,9 +522,9 @@ function preencherDobra(id, itens, texto = "") {
 // --- kits (D39): 2 ou 3 produtos diferentes vendidos juntos ----------------------
 function situacaoKit(k) {
   const ok = k.itens.filter((i) => i.ok).length;
-  if (k.situacao === "fechado") return [`Fechado com ${ok} de ${k.itens.length} itens`, "ok"];
-  if (k.situacao === "montando") return [`Montando: ${ok} de ${k.itens.length} itens aprovados até agora`, "acao"];
-  return [`Não fechou: ${n(ok, "item aprovado", "itens aprovados")}, precisa de 2`, "parado"];
+  if (k.situacao === "fechado") return [`Fechado: ${ok} de ${k.itens.length} itens com STL`, "ok"];
+  if (k.situacao === "montando") return [`Montando: ${ok} de ${k.itens.length} itens com STL, precisa de 2`, "acao"];
+  return ["Não fecha: sobrou menos de 2 itens", "parado"];
 }
 
 function desenharListaKits() {
@@ -497,6 +547,7 @@ function desenharListaKits() {
   }
 }
 
+const faltaStl = (p) => p && !p.tem_pdf && !p.pedido_ativo && !descartado(p);
 const MARKETPLACE = { mercado_livre: "no Mercado Livre", shopee: "na Shopee" };
 const decimal = (v) => String(v).replace(".", ",");
 function desenharKit() {
@@ -508,8 +559,10 @@ function desenharKit() {
   const [frase, classe] = situacaoKit(k);
   const aprovados = k.itens.filter((i) => i.ok);
   const semFicha = aprovados.filter((i) => !produtos.find((x) => x.id === i.id)?.tem_pdf);
-  const passo = k.situacao !== "fechado" ? "." : semFicha.length
-    ? ". Próximo passo: gerar a ficha dos itens que faltam." : ". Próximo passo: imprimir um de cada.";
+  const passo = k.situacao !== "fechado" || semFicha.length ? "." : ". Próximo passo: imprimir um de cada.";
+  const faltam = k.itens.filter((i) => faltaStl(produtos.find((x) => x.id === i.id)));
+  $("kt-buscar").hidden = !faltam.length;
+  $("kt-buscar").textContent = `Buscar STL de ${n(faltam.length, "item", "itens")}`;
   $("kt-estado").replaceChildren(estadoEl([frase + passo, classe], "span"));
   $("kt-porque").replaceChildren();
   if (k.por_que_juntos) $("kt-porque").append(k.por_que_juntos);
@@ -518,11 +571,12 @@ function desenharKit() {
   const ul = $("kt-itens");
   ul.replaceChildren();
   for (const i of k.itens) {
-    const est = i.ok ? "ok" : i.status === "descartada" ? "falha" : "pendente";
     const p = produtos.find((x) => x.id === i.id);
-    const detalhe = i.ok ? (p?.tem_pdf ? "aprovado, com ficha" : "aprovado; falta gerar a ficha")
-      : est === "falha" ? `fora do kit: ${i.motivo_descarte || "não passou nos critérios"}`
-        : "ainda não avaliado";
+    const est = i.ok ? "ok" : p && descartado(p) ? "falha" : "pendente";
+    const forca = p?.forca_venda ? `força de venda ${p.forca_venda.pct}%` : "ainda sem força medida";
+    const detalhe = p?.pedido_ativo ? situacao(p)[0]
+      : i.ok ? (p?.tem_pdf ? "com STL e ficha" : "com STL; falta a ficha")
+        : est === "falha" ? `fora do kit: ${i.motivo_descarte || "descartado à mão"}` : `${forca}; falta buscar o STL`;
     const li = el("li", null, est);
     const texto = el("span");
     texto.append(linkIr(i.produto, `#produto/${i.id}`), el("span", detalhe, "regra"));
@@ -711,11 +765,12 @@ function categoriasDigitadas() {
   });
 }
 function desenharPrevia() {
+  if (!estado) return; // o máximo vem da API
   const cats = categoriasDigitadas();
   const qtd = Number($("g-qtd").value) || 1;
   const kits = $("g-kits").checked;
   // D54: até 10 produtos ou até 3 kits por garimpo (a API confere de novo)
-  const max = (kits ? estado?.max_kits_garimpo : estado?.max_produtos_garimpo) || 3;
+  const max = (kits ? estado.max_kits_garimpo : estado.max_produtos_garimpo) || 3;
   const unidade = kits ? ["kit", "kits"] : ["produto", "produtos"];
   $("g-qtd").max = Math.max(1, Math.floor(max / Math.max(1, cats.length)));
   const previa = $("g-previa");
@@ -742,14 +797,20 @@ function desenharPrevia() {
     previa.classList.add("text-warning-emphasis");
   }
 }
-$("g-categoria").oninput = desenharPrevia;
+// Trocar a categoria ou ligar kits muda o máximo: a quantidade acompanha. Digitada acima dele,
+// a prévia avisa.
+function ajustarQtd() {
+  desenharPrevia();
+  if (Number($("g-qtd").max) && Number($("g-qtd").value) > Number($("g-qtd").max)) { $("g-qtd").value = $("g-qtd").max; desenharPrevia(); }
+}
+$("g-categoria").oninput = ajustarQtd;
 $("g-qtd").oninput = desenharPrevia;
 
 function desenharAjudaKits() {
   const ligado = $("g-kits").checked;
-  desenharPrevia();
+  ajustarQtd();
   $("g-qtd-rotulo").textContent = ligado ? "Quantos kits" : "Quantos produtos diferentes";
-  $("g-qtd-ajuda").textContent = ligado ? "Cada kit junta 2 ou 3 produtos diferentes." : "";
+  $("g-qtd-ajuda").textContent = ligado ? "Cada kit junta 2 ou 3 produtos diferentes." : "Todos vão para a lista, com a força de venda.";
 }
 $("g-kits").onchange = desenharAjudaKits;
 // D63: "Detalhar a ideia" diz quantos campos de dentro estão preenchidos.
@@ -860,6 +921,7 @@ const ETAPAS_PRODUTO = [
   ["Anúncio", "escreve título, descrição e avisos para publicar"],
   ["Ficha", "monta o PDF com tudo"],
 ];
+const ETAPAS_FORCA = [["Força de venda", "mede a procura e os preços no Mercado Livre e na Shopee"]]; // D67
 const ETAPAS_MEDIR = [
   ["Peso e tempo", "registra a medição real de uma unidade"],
   ["Custo", "recalcula com os números reais"],
@@ -888,6 +950,9 @@ function lerEtapas(pedido) {
     return { radar: null, produtos: [{ nome: null, etapas }] };
   }
 
+  // D67: o garimpo só mede a força. Os de antes, sem a linha "Candidatos:", iam até a ficha.
+  const soForca = pedido.tipo === "forca" || (pedido.tipo === "garimpo" && /^Candidatos: /m.test(pedido.log || ""));
+  const ETAPAS = soForca ? ETAPAS_FORCA : ETAPAS_PRODUTO;
   const radar = pedido.tipo === "garimpo" ? novaEtapa(RADAR) : null;
   const produtos = [];
   let atual = null;
@@ -902,9 +967,14 @@ function lerEtapas(pedido) {
       radar.detalhe = `${n(Number(m[1]), "novo", "novos")}, ${n(Number(m[2]), "já conhecido", "já conhecidos")}`;
     } else if ((m = l.match(/^\[(\d+)\] (.+?)(?: \(força \S*\))?$/))) {
       atual = produtos.find((x) => x.nome === m[2]);
-      if (atual) atual.etapas = ETAPAS_PRODUTO.map(novaEtapa); // nova tentativa: recomeça
-      else { atual = { nome: m[2], etapas: ETAPAS_PRODUTO.map(novaEtapa) }; produtos.push(atual); }
+      if (atual) atual.etapas = ETAPAS.map(novaEtapa); // nova tentativa: recomeça
+      else { atual = { nome: m[2], etapas: ETAPAS.map(novaEtapa) }; produtos.push(atual); }
     } else if (!atual) continue;
+    else if ((m = l.match(/^erro na pesquisa, pulando: (.+)/))) {
+      const i = atual.etapas.findIndex((e) => e.estado === "rodando");
+      if (i >= 0) marcar(i, "erro", m[1]);
+      atual.etapas.forEach((e) => { if (e.estado === "aguardando") e.estado = "pulado"; });
+    }
     else if (l === "Termômetro Brasil...") marcar(0, "rodando");
     else if ((m = l.match(/^(?:demanda (\d+)\/100|força de venda (\d+)%[^,]*), concorrência/))) {
       marcar(0, "feito", `força de venda ${m[1] || m[2]}%`);
@@ -929,7 +999,7 @@ function lerEtapas(pedido) {
   }
   for (const p of produtos) fecharComFalha(p.etapas, pedido, ativo);
   if (radar) fecharComFalha([radar], pedido, ativo);
-  if (!produtos.length && pedido.tipo === "produto") produtos.push({ nome: null, etapas: ETAPAS_PRODUTO.map(novaEtapa) });
+  if (!produtos.length && !radar) produtos.push({ nome: null, etapas: ETAPAS.map(novaEtapa) });
   return { radar, produtos };
 }
 
@@ -975,16 +1045,16 @@ function listaEtapas(etapas) {
 // D63: o produto que está rodando mostra as etapas; os outros, uma linha com o resultado.
 function resumoEtapas(etapas) {
   const ruim = etapas.find((e) => e.estado === "descartado" || e.estado === "erro");
-  if (ruim?.estado === "erro") return [`Parou em ${ruim.nome}`, "atencao"]; // o motivo já está no alto do pedido
+  if (ruim?.estado === "erro") return [`Parou em ${ruim.nome}. Continua na lista, para pedir de novo.`, "atencao"];
   if (ruim) return [plural(`Descartado: ${ruim.detalhe}`), "parado"];
-  if (etapas.every((e) => e.estado === "feito")) return ["Ficha pronta", "ok"];
+  if (etapas.every((e) => e.estado === "feito")) return [etapas.length > 1 ? "Ficha pronta" : maiuscula(etapas[0].detalhe || "força medida"), "ok"];
   return ["Esperando a vez", "parado"];
 }
 
 // Etapas de um pedido; o nome de cada produto abre a tela dele.
 function conteudoPedido(p, alvo) {
   if (p.status === "recusado" && p.motivo) alvo.append(el("div", p.motivo, "small text-danger"));
-  if (p.status !== "recusado") {
+  if (p.status !== "recusado" && (p.log || p.status === "rodando")) { // na fila: nada a mostrar ainda
     const { radar, produtos: itens } = lerEtapas(p);
     if (radar && (ativoPed(p) || radar.estado !== "feito")) alvo.append(listaEtapas([radar]));
     for (const item of itens) {
@@ -998,7 +1068,12 @@ function conteudoPedido(p, alvo) {
       alvo.append(comEtapas ? listaEtapas(item.etapas) : estadoEl(resumoEtapas(item.etapas)));
     }
     if (radar && radar.estado === "feito" && !itens.length && p.status !== "rodando") {
-      alvo.append(el("div", "Nenhum produto passou para as etapas seguintes.", "small text-secondary"));
+      alvo.append(el("div", "A busca não trouxe nenhum produto. Tente outra ideia ou categoria.", "small text-secondary"));
+    }
+    if (radar && itens.length && !ativoPed(p) && itens[0].etapas.length === 1) {
+      const escolher = el("div", null, "mt-2");
+      escolher.append(linkIr("Escolher o que levar adiante", "#produtos"));
+      alvo.append(escolher);
     }
   }
   if (!ativoPed(p) && /kit\(s\)/.test(p.descricao)) {
@@ -1040,9 +1115,19 @@ function topoPedido(p) {
   return topo;
 }
 
+// D67: o que roda primeiro, depois a fila na ordem em que vai rodar.
+const emOrdem = (ativos) => [...ativos].sort((a, b) => (b.status === "rodando") - (a.status === "rodando")
+  || new Date(a.criado_em) - new Date(b.criado_em));
+const podeTirar = (ped) => ["fila", "aguardando"].includes(ped?.status);
+async function tirarDaFila(ped) {
+  await chamar(`/api/pedidos/${ped.id}/cancelar`, { method: "POST" });
+  avisar(`Tirado da fila: ${tituloPedido(ped)}.`, "success");
+  await atualizar();
+}
+
 // Rodando e na fila: abertos, no alto. Os que terminaram: fechados, um clique abre.
 function desenharPedidos(lista) {
-  const ativos = lista.filter(ativoPed);
+  const ativos = emOrdem(lista.filter(ativoPed));
   const anteriores = lista.filter((p) => !ativoPed(p));
   $("n-andamento").hidden = !ativos.length;
   $("n-andamento").textContent = ativos.length;
@@ -1059,6 +1144,12 @@ function desenharPedidos(lista) {
     const bloco = el("div", null, "pedido-ativo");
     bloco.append(topoPedido(p), el("p", fraseAgora(p), "mb-1"));
     conteudoPedido(p, bloco);
+    if (podeTirar(p)) {
+      const b = el("button", "Tirar da fila", "btn btn-link btn-sm p-0");
+      b.setAttribute("aria-label", `Tirar da fila: ${tituloPedido(p)}`);
+      b.onclick = comErro(() => tirarDaFila(p));
+      bloco.append(b);
+    }
     caixa.append(bloco);
   }
 
@@ -1101,7 +1192,10 @@ function fraseAgora(ped) {
     return `${maiuscula(ped.motivo || "a IA grátis parou")}. `
       + `Tenta de novo sozinho às ${hora(ped.tentar_em)} (tentativa ${ped.tentativas} de 6). O que já foi feito está salvo.`;
   }
-  if (ped.status === "fila") return "Começa quando o atual terminar.";
+  if (ped.status === "fila") {
+    const lugar = emOrdem(pedidos.filter((x) => x.status === "fila")).findIndex((x) => x.id === ped.id) + 1;
+    return `${lugar}º da fila. Começa sozinho.`;
+  }
   return `Agora: ${etapaAtual(ped)}. Começou ${desde(ped.iniciado_em || ped.criado_em)}.`;
 }
 const ROTULO_ROTA = { produtos: "Produtos", descartados: "Descartados", kits: "Kits", andamento: "Andamento" };
@@ -1111,30 +1205,58 @@ const n = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
 
 // Uma linha no alto, só com pedido ativo. Some em Andamento e no produto dele, que já dizem.
 function desenharAgora() {
-  const ativos = pedidos.filter(ativoPed);
+  const ativos = emOrdem(pedidos.filter(ativoPed));
   const atual = ativos.find((x) => x.status === "rodando") || ativos.find((x) => x.status === "aguardando") || ativos[0];
   const jaDito = aba === "andamento" || (selecionado && atual?.produto_id === selecionado);
   $("agora").hidden = !atual || jaDito;
   if (!atual) return;
   const [texto, classe] = STATUS_PEDIDO[atual.status];
   $("agora-texto").textContent = `${tituloPedido(atual)}, ${texto}${atual.status === "rodando" ? ` ${desde(atual.iniciado_em || atual.criado_em)}` : ""}.`;
+  if (ativos.length > 1) $("agora-texto").textContent += ` Mais ${ativos.length - 1} na fila.`;
   $("agora-texto").className = `estado ${classe}`;
 }
 
-async function pedir(corpo, sucesso) {
+async function pedir(corpo, sucesso, acao = null) {
   await postar("/api/pedidos", corpo);
-  avisar(sucesso, "success");
+  avisar(sucesso, "success", acao);
   await atualizar();
 }
+const VER_FILA = ["Ver a fila", async () => { location.hash = "#andamento"; }];
+
+// D67: a mesma ação em vários produtos, um de cada vez. Um que falhe não impede os outros.
+async function emLote(ids, fazer, frase, acao) {
+  const feitos = [];
+  let falha = null;
+  for (const id of ids) {
+    try { await fazer(id); feitos.push(id); marcados.delete(id); } catch (e) { falha = e; }
+  }
+  await atualizar();
+  if (falha) mostrarErro(new Error(`${feitos.length} de ${ids.length} feitos. ${falha.message}`));
+  else avisar(frase(feitos.length), "success", acao(feitos));
+}
+const pedirEmLote = (tipo, ids) => emLote(ids, (id) => postar("/api/pedidos", { tipo, produto_id: id }),
+  (k) => `${n(k, "pedido", "pedidos")} na fila.`, () => VER_FILA);
+// Evita o segundo clique enquanto o lote é pedido.
+const lote = (botao, fn) => {
+  $(botao).onclick = comErro(async () => {
+    $(botao).disabled = true;
+    try { await fn(); } finally { $(botao).disabled = false; desenharBloqueio(); }
+  });
+};
+lote("bt-lote-stl", () => pedirEmLote("produto", [...marcados]));
+lote("bt-lote-forca", () => pedirEmLote("forca", [...marcados].filter((id) => !produtos.find((p) => p.id === id)?.forca_venda)));
+lote("bt-lote-descartar", () => emLote([...marcados], (id) => chamar(`/api/produtos/${id}/descartar`, { method: "POST" }),
+  (k) => `${n(k, "descartado", "descartados")}.`, (ids) => ["Desfazer", () => desfazerDescarte(...ids)]));
+$("bt-lote-limpar").onclick = () => { marcados.clear(); desenharProdutos(); };
+lote("kt-buscar", () => pedirEmLote("produto", (kits.find((k) => k.id === kitAberto)?.itens || [])
+  .filter((i) => faltaStl(produtos.find((p) => p.id === i.id))).map((i) => i.id)));
 
 // --- ações ------------------------------------------------------------------
-$("bt-gerar").onclick = comErro(async () => {
-  const p = produtos.find((x) => x.id === selecionado);
-  if (!p) return;
-  $("bt-gerar").disabled = true; // evita pedir duas vezes; atualizar() religa
-  try {
-    await pedir({ tipo: "produto", produto_id: p.id }, "Pedido na fila.");
-  } finally { desenharBloqueio(); }
+lote("bt-gerar", () => pedir({ tipo: "produto", produto_id: selecionado }, "Pedido na fila.", VER_FILA));
+lote("bt-forca", () => pedir({ tipo: "forca", produto_id: selecionado }, "Pedido na fila.", VER_FILA));
+$("bt-tirar").onclick = comErro(async () => {
+  const ped = pedidos.find((x) => x.produto_id === selecionado && podeTirar(x));
+  if (ped) await tirarDaFila(ped);
 });
 
 $("bt-baixar").onclick = comErro(async () => {
@@ -1173,8 +1295,8 @@ $("pn-arquivo").onchange = comErro(async (ev) => {
 });
 
 // D61: descartar sem gastar IA; dá para desfazer no aviso ou na tela do produto.
-async function desfazerDescarte(id) {
-  await chamar(`/api/produtos/${id}/desfazer-descarte`, { method: "POST" });
+async function desfazerDescarte(...ids) {
+  for (const id of ids) await chamar(`/api/produtos/${id}/desfazer-descarte`, { method: "POST" });
   avisar("De volta em Produtos.", "success");
   await atualizar();
 }
@@ -1231,17 +1353,17 @@ $("form-garimpo").onsubmit = comErro(async () => {
   try {
     const cats = categoriasDigitadas();
     const sucesso = cats.length > 1
-      ? `${cats.length} buscas na fila: ${cats.join(", ")}. Rodam uma de cada vez.`
-      : $("g-kits").checked ? "Garimpo de kits na fila." : "Garimpo na fila.";
+      ? `${cats.length} buscas na fila: ${cats.join(", ")}. Já dá para pedir outra.`
+      : "Busca na fila. Já dá para pedir outra.";
     await pedir({
       tipo: "garimpo",
       produtos: Number($("g-qtd").value),
       categoria: cats.join(", ") || null,
       kits: $("g-kits").checked,
       referencia: referenciaDigitada(),
-    }, sucesso);
-    limparBusca();
-    location.hash = "#andamento";
+    }, sucesso, VER_FILA);
+    limparBusca(); // D67: fica aqui, pronto para a próxima busca
+    window.scrollTo(0, 0);
   } finally { desenharBloqueio(); }
 });
 
